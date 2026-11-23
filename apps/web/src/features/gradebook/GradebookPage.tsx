@@ -182,7 +182,10 @@ export function GradebookPage({
     if (!isValidGrade(scale, value)) return;
     const cell = student.cells[lesson.id];
     if (needsPresenceConfirm(cell)) {
-      setPending({ student, lesson, value, unmarked: !cell?.attendance });
+      // Після keypress: інакше Enter із поля «натискає» автофокусну кнопку «Скасувати»
+      setTimeout(() => {
+        setPending({ student, lesson, value, unmarked: !cell?.attendance });
+      }, 0);
       return;
     }
     writeLessonGrade(student, lesson, value);

@@ -1,8 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { PagePlaceholder } from '../../app/PagePlaceholder';
-import { uk } from '../../shared/i18n/uk';
+import { useMe } from '../../app/useMe';
+import { TodayPage } from '../../features/today/TodayPage';
 
-export const Route = createFileRoute('/_app/')({
-  component: () => <PagePlaceholder title={uk.nav.today} />,
-});
+export const Route = createFileRoute('/_app/')({ component: TodayRoute });
+
+function TodayRoute() {
+  const { me } = useMe();
+  return <TodayPage fullName={me?.user.fullName ?? ''} />;
+}

@@ -172,3 +172,63 @@ export function JournalCell({
     </div>
   );
 }
+
+const STATUS_BUTTONS = [
+  { status: 'PRESENT', state: 'present', label: 'Б', name: 'був' },
+  { status: 'ABSENT', state: 'absent', label: 'н', name: 'не був' },
+  { status: 'EXCUSED', state: 'excused', label: 'нп', name: 'не був за поважною причиною' },
+  { status: 'LATE', state: 'late', label: 'з', name: 'запізнився' },
+] as const;
+
+const ON: Record<(typeof STATUS_BUTTONS)[number]['state'], string> = {
+  present: 'bg-att-present-bg text-att-present-fg shadow-[inset_0_0_0_2px_var(--att-present-fg)]',
+  absent: 'bg-att-absent-bg text-att-absent-fg shadow-[inset_0_0_0_2px_var(--att-absent-fg)]',
+  excused: 'bg-att-excused-bg text-att-excused-fg shadow-[inset_0_0_0_2px_var(--att-excused-fg)]',
+  late: 'bg-att-late-bg text-att-late-fg shadow-[inset_0_0_0_2px_var(--att-late-fg)]',
+};
+
+/**
+ * Кнопки відмітки Б / н / нп / з (aria-pressed, літера на кнопці, вибрана має контур і тло стану).
+ * Авто-«н» показується як вибране «н» (ручний клік підтверджує його). `large` дає цілі 44 px для телефона.
+ */
+export function AttendanceButtons({
+  value,
+  onSelect,
+  label,
+  large = false,
+  className,
+}: {
+  value: AttendanceState;
+  onSelect: (status: 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'LATE') => void;
+  /** Підпис групи для скрінрідера: «Відмітка: Бондар Юрій». */
+  label: string;
+  large?: boolean;
+  className?: string;
+}) {
+  const current = value === 'auto' ? 'absent' : value;
+  return (
+    <div role="group" aria-label={label} className={cx('flex gap-4', className)}>
+      {STATUS_BUTTONS.map((b) => (
+        <button
+          key={b.status}
+          type="button"
+          aria-pressed={current === b.state}
+          aria-label={b.name}
+          onClick={() => {
+            onSelect(b.status);
+          }}
+          className={cx(
+            'flex-1 cursor-pointer rounded-md border-1.5 border-border-control bg-surface font-sans font-bold text-ink',
+            'focus-visible:outline-none focus-visible:shadow-focus',
+            large
+              ? 'h-touch-min min-w-touch-min text-mobile-body'
+              : 'h-control-default min-w-[40px] text-label',
+            current === b.state && cx('border-transparent', ON[b.state]),
+          )}
+        >
+          {b.label}
+        </button>
+      ))}
+    </div>
+  );
+}

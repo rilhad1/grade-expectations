@@ -1,4 +1,4 @@
-export { AttendanceChip, GradeChip, JournalCell } from './components/Journal';
+export { AttendanceButtons, AttendanceChip, GradeChip, JournalCell } from './components/Journal';
 export type { JournalCellProps } from './components/Journal';
 export { Badge, Card, EmptyState, Kbd, Progress, Skeleton } from './components/Surface';
 export type { Tone } from './components/Surface';

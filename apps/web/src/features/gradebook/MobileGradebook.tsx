@@ -1,5 +1,5 @@
 import type { AttendanceStatus } from '@ge/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Badge, Button, EmptyState, Select } from '../../design-system';
 import { cx } from '../../design-system/cx';
@@ -53,21 +53,29 @@ function GradeField({
   onCommit: (v: number) => void;
 }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
+  // Enter і вихід із поля не повинні зберегти оцінку двічі
+  const done = useRef(false);
   const commit = () => {
+    if (done.current) return;
     const n = Number(text);
-    if (text.trim() !== '' && Number.isInteger(n) && n !== value) onCommit(n);
+    if (text.trim() !== '' && Number.isInteger(n) && n !== value) {
+      done.current = true;
+      onCommit(n);
+    }
   };
+
   return (
     <input
       inputMode="numeric"
       aria-label={`Оцінка: ${studentName(student)}`}
       value={text}
       onChange={(e) => {
+        done.current = false;
         setText(e.target.value.replace(/\D/g, '').slice(0, 3));
       }}
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Enter') commit();
       }}
       placeholder="—"
       className="h-control-touch w-[64px] rounded-md border border-border-control bg-surface px-8 text-center font-sans text-mobile-grade text-ink focus-visible:outline-none focus-visible:shadow-focus"

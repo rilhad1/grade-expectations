@@ -42,6 +42,7 @@ export {
   IconMoon,
   IconNotebook,
   IconPencil,
+  IconPlayerPlay,
   IconPlus,
   IconRefresh,
   IconSearch,
