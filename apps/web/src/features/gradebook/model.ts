@@ -116,6 +116,8 @@ const ATTENDANCE_KEYS: Record<string, AttendanceStatus> = {
   p: 'EXCUSED',
   з: 'LATE',
   z: 'LATE',
+  б: 'PRESENT',
+  b: 'PRESENT',
   ' ': 'PRESENT',
 };
 

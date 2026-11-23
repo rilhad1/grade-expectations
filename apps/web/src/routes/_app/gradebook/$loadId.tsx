@@ -1,8 +1,17 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
-import { PagePlaceholder } from '../../../app/PagePlaceholder';
-import { uk } from '../../../shared/i18n/uk';
+import { GradebookPage } from '../../../features/gradebook/GradebookPage';
 
-export const Route = createFileRoute('/_app/gradebook/$loadId')({
-  component: () => <PagePlaceholder title={uk.nav.gradebook} />,
-});
+export const Route = createFileRoute('/_app/gradebook/$loadId')({ component: JournalPage });
+
+function JournalPage() {
+  const { loadId } = Route.useParams();
+  const navigate = useNavigate();
+  return (
+    <GradebookPage
+      key={loadId}
+      loadId={loadId}
+      onPickLoad={(id) => void navigate({ to: '/gradebook/$loadId', params: { loadId: id } })}
+    />
+  );
+}
