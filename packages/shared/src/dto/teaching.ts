@@ -50,9 +50,11 @@ export const rosterEntrySchema = z.object({
   lastName: z.string(),
   firstName: z.string(),
   middleName: z.string().nullable(),
-  /** Відмітка; без запису вважається «присутній». */
-  attendance: AttendanceStatus.schema,
+  /** Відмітка; null — ще не відмічено (після кінця пари система ставить «н», `auto`). */
+  attendance: AttendanceStatus.schema.nullable(),
   marked: z.boolean(),
+  /** «н» поставила система після кінця пари; ручна зміна знімає ознаку. */
+  auto: z.boolean().default(false),
   grades: z.array(gradeEntrySchema),
 });
 export type RosterEntry = z.infer<typeof rosterEntrySchema>;
@@ -91,6 +93,8 @@ export const attendanceMarksSchema = z.object({
 // ── Журнал ───────────────────────────────────────────
 export const gradebookCellSchema = z.object({
   attendance: AttendanceStatus.schema.nullable(),
+  /** «н» поставила система після кінця пари. */
+  auto: z.boolean().default(false),
   grades: z.array(gradeEntrySchema),
 });
 export type GradebookCell = z.infer<typeof gradebookCellSchema>;

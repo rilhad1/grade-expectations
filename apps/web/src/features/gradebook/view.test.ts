@@ -16,34 +16,39 @@ import type { LessonCol } from './view';
 const lesson = (id: string, date: string, kind: LessonCol['kind'], status: LessonCol['status']) =>
   ({ id, date, kind, status, pairNumber: 1, topic: null }) satisfies LessonCol;
 
-const cell = (attendance: GradebookCell['attendance']): GradebookCell => ({
+const cell = (attendance: GradebookCell['attendance'], auto = false): GradebookCell => ({
   attendance,
+  auto,
   grades: [],
 });
 
 describe('attendanceState', () => {
   it('явна відмітка має пріоритет', () => {
-    expect(attendanceState(cell('ABSENT'), { status: 'HELD' })).toBe('absent');
-    expect(attendanceState(cell('EXCUSED'), { status: 'HELD' })).toBe('excused');
-    expect(attendanceState(cell('LATE'), { status: 'HELD' })).toBe('late');
+    expect(attendanceState(cell('PRESENT'))).toBe('present');
+    expect(attendanceState(cell('ABSENT'))).toBe('absent');
+    expect(attendanceState(cell('EXCUSED'))).toBe('excused');
+    expect(attendanceState(cell('LATE'))).toBe('late');
   });
-  it('без запису: проведене = присутній, заплановане = не відмічено', () => {
-    expect(attendanceState(undefined, { status: 'HELD' })).toBe('present');
-    expect(attendanceState(cell(null), { status: 'SUBSTITUTED' })).toBe('present');
-    expect(attendanceState(cell(null), { status: 'PLANNED' })).toBe('unmarked');
+  it('без запису студента не відмічено, «присутній» за замовчуванням немає', () => {
+    expect(attendanceState(undefined)).toBe('unmarked');
+    expect(attendanceState(cell(null))).toBe('unmarked');
+  });
+  it('«н», яку поставила система, має окремий вигляд; ручна зміна його знімає', () => {
+    expect(attendanceState(cell('ABSENT', true))).toBe('auto');
+    expect(attendanceState(cell('ABSENT', false))).toBe('absent');
   });
 });
 
 describe('needsPresenceConfirm', () => {
-  it('питає, коли студент не відмічений, «н» або «нп»', () => {
-    expect(needsPresenceConfirm(undefined, { status: 'PLANNED' })).toBe(true);
-    expect(needsPresenceConfirm(cell('ABSENT'), { status: 'HELD' })).toBe(true);
-    expect(needsPresenceConfirm(cell('EXCUSED'), { status: 'HELD' })).toBe(true);
+  it('питає, коли студент не відмічений, «н» (також авто) або «нп»', () => {
+    expect(needsPresenceConfirm(undefined)).toBe(true);
+    expect(needsPresenceConfirm(cell('ABSENT'))).toBe(true);
+    expect(needsPresenceConfirm(cell('ABSENT', true))).toBe(true);
+    expect(needsPresenceConfirm(cell('EXCUSED'))).toBe(true);
   });
-  it('не питає для присутнього, запізненого й проведеного без запису', () => {
-    expect(needsPresenceConfirm(cell('PRESENT'), { status: 'HELD' })).toBe(false);
-    expect(needsPresenceConfirm(cell('LATE'), { status: 'HELD' })).toBe(false);
-    expect(needsPresenceConfirm(undefined, { status: 'HELD' })).toBe(false);
+  it('не питає для присутнього й запізненого', () => {
+    expect(needsPresenceConfirm(cell('PRESENT'))).toBe(false);
+    expect(needsPresenceConfirm(cell('LATE'))).toBe(false);
   });
 });
 

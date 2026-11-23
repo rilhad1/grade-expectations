@@ -59,7 +59,7 @@ async function applyAttendance(
   const before = await ctx.db.attendance.findUnique({ where: key });
   if (before && resolveLww(before.editedAt?.toISOString() ?? null, at) === 'skip')
     return skipped('SUPERSEDED', 'Відмітку замінено новішою з іншого пристрою');
-  if (before?.deletedAt === null && before.status === op.status)
+  if (before?.deletedAt === null && before.status === op.status && !before.auto)
     return skipped('UNCHANGED', 'Відмітка вже збережена');
 
   await ctx.db.attendance.upsert({
@@ -68,10 +68,12 @@ async function applyAttendance(
       lessonId: op.lessonId,
       enrollmentId: op.enrollmentId,
       status: op.status,
+      auto: false,
       editedAt: new Date(at),
     },
     update: {
       status: op.status,
+      auto: false,
       editedAt: new Date(at),
       deletedAt: null,
       version: { increment: 1 },

@@ -13,24 +13,19 @@ const STATE: Record<AttendanceStatus, AttendanceState> = {
 };
 
 /**
- * Вигляд відмітки в клітинці. Без запису проведене заняття вважається «присутній» (так рахує сервер),
- * а в запланованому відмітки ще немає: показуємо «не відмічено».
+ * Вигляд відмітки в клітинці. Без запису студента не відмічено (ніхто не «присутній» за замовчуванням);
+ * після кінця пари сервер сам ставить «н» з ознакою `auto` (ADR-032): це окремий вигляд.
  */
-export function attendanceState(
-  cell: GradebookCell | undefined,
-  lesson: Pick<LessonCol, 'status'>,
-): AttendanceState {
-  if (cell?.attendance) return STATE[cell.attendance];
-  return lesson.status === 'PLANNED' ? 'unmarked' : 'present';
+export function attendanceState(cell: GradebookCell | undefined): AttendanceState {
+  if (!cell?.attendance) return 'unmarked';
+  if (cell.auto && cell.attendance === 'ABSENT') return 'auto';
+  return STATE[cell.attendance];
 }
 
 /** Чи потрібне підтвердження перед оцінкою: студента не відмічено або він відсутній. */
-export function needsPresenceConfirm(
-  cell: GradebookCell | undefined,
-  lesson: Pick<LessonCol, 'status'>,
-): boolean {
-  const state = attendanceState(cell, lesson);
-  return state === 'unmarked' || state === 'absent' || state === 'excused';
+export function needsPresenceConfirm(cell: GradebookCell | undefined): boolean {
+  const state = attendanceState(cell);
+  return state === 'unmarked' || state === 'absent' || state === 'auto' || state === 'excused';
 }
 
 /** Заняття, що видно в сітці: за видом і без майбутніх (за замовчуванням, якщо є проведені). */

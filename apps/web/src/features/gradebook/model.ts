@@ -2,7 +2,7 @@ import type { AttendanceStatus, GradebookCell, GradebookDto, GradeEntry } from '
 
 type Student = GradebookDto['students'][number];
 
-const emptyCell = (): GradebookCell => ({ attendance: null, grades: [] });
+const emptyCell = (): GradebookCell => ({ attendance: null, auto: false, grades: [] });
 
 function patchCell(
   dto: GradebookDto,
@@ -25,7 +25,7 @@ export const setCellAttendance = (
   enrollmentId: string,
   lessonId: string,
   status: AttendanceStatus,
-) => patchCell(dto, enrollmentId, lessonId, (c) => ({ ...c, attendance: status }));
+) => patchCell(dto, enrollmentId, lessonId, (c) => ({ ...c, attendance: status, auto: false }));
 
 /** Додає оцінку або оновлює наявну (за id), зберігаючи її версію. */
 export const setCellGrade = (

@@ -181,7 +181,7 @@ export function GradebookPage({
   const requestLessonGrade = (student: Student, lesson: LessonCol, value: number) => {
     if (!isValidGrade(scale, value)) return;
     const cell = student.cells[lesson.id];
-    if (needsPresenceConfirm(cell, lesson)) {
+    if (needsPresenceConfirm(cell)) {
       setPending({ student, lesson, value, unmarked: !cell?.attendance });
       return;
     }

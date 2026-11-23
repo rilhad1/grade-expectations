@@ -177,6 +177,7 @@ beforeAll(async () => {
   });
 
   app.clock.today = () => '2026-10-12'; // сьогодні — понеділок із парою лекцій
+  app.clock.now = () => new Date('2026-10-12T05:00:00Z'); // 08:00 за Києвом: сьогоднішні пари ще не закінчились
 });
 
 afterAll(async () => {
@@ -187,7 +188,7 @@ afterAll(async () => {
 });
 
 describe('заняття «На парі»', () => {
-  it('склад: усі активні студенти, за замовчуванням присутні; підгрупа — лише її склад', async () => {
+  it('склад: усі активні студенти, за замовчуванням ніхто не відмічений; підгрупа — лише її склад', async () => {
     const id = await lessonOn('2026-10-12');
     const res = await teacher<LessonDetailDto>('GET', `/lessons/${id}`);
     expect(res.status).toBe(200);
@@ -199,7 +200,7 @@ describe('заняття «На парі»', () => {
     ]);
     expect(
       res.body.roster.every(
-        (r) => r.attendance === 'PRESENT' && !r.marked && r.grades.length === 0,
+        (r) => r.attendance === null && !r.marked && !r.auto && r.grades.length === 0,
       ),
     ).toBe(true);
     expect(res.body).toMatchObject({
@@ -261,7 +262,7 @@ describe('відвідуваність', () => {
       marked: true,
     });
     expect(first.body.roster.find((r) => r.enrollmentId === b)).toMatchObject({
-      attendance: 'PRESENT',
+      attendance: null,
       marked: false,
     });
 
@@ -281,6 +282,39 @@ describe('відвідуваність', () => {
       [{ status: 'ABSENT' }, { status: 'EXCUSED' }],
     ]);
     expect(log[0]).toMatchObject({ userId: ctx.teacher, deviceId: 'web', entityId: `${id}:${a}` });
+  });
+
+  it('після кінця пари невідмічені стають авто-«н»; ручна відмітка знімає ознаку auto', async () => {
+    const id = await lessonOn('2026-09-28'); // минула пара без відміток
+    const [a, b] = ctx.enrollments;
+    const marked = await teacher<LessonDetailDto>('PUT', `/lessons/${id}/attendance`, {
+      marks: [{ enrollmentId: a, status: 'PRESENT' }],
+    });
+    expect(marked.body.roster.find((r) => r.enrollmentId === a)).toMatchObject({
+      attendance: 'PRESENT',
+      auto: false,
+    });
+    expect(marked.body.roster.find((r) => r.enrollmentId === b)).toMatchObject({
+      attendance: 'ABSENT',
+      marked: true,
+      auto: true,
+    });
+    // Автоматична відмітка не перебиває ручну: найстаріший editedAt
+    const row = await prisma.attendance.findUnique({
+      where: { lessonId_enrollmentId: { lessonId: id, enrollmentId: b ?? '' } },
+    });
+    expect(row?.editedAt?.getTime()).toBe(0);
+
+    // Викладач підтверджує «н» вручну: ознака auto зникає, зміна пишеться
+    const confirmed = await teacher<LessonDetailDto>('PUT', `/lessons/${id}/attendance`, {
+      marks: [{ enrollmentId: b, status: 'ABSENT' }],
+    });
+    expect(confirmed.body.roster.find((r) => r.enrollmentId === b)).toMatchObject({
+      attendance: 'ABSENT',
+      auto: false,
+    });
+    // Повторне читання нічого не перезаписує
+    expect((await detail(id)).roster.find((r) => r.enrollmentId === b)?.auto).toBe(false);
   });
 
   it('студент не зі складу заняття → 422; чужий викладач і деканат → 403', async () => {
@@ -409,17 +443,17 @@ describe('оцінки', () => {
 });
 
 describe('завершення пари', () => {
-  it('«Завершити пару»: непозначені фіксуються присутніми, відмітка «нп» зберігається, можна скасувати', async () => {
+  it('«Завершити пару»: невідмічені стають авто-«н», відмітка «нп» зберігається, можна скасувати', async () => {
     const id = await lessonOn('2026-10-12');
     const done = await teacher<LessonDetailDto>('POST', `/lessons/${id}/finish`);
     expect(done.status).toBe(200);
     expect(done.body.status).toBe('HELD');
     expect(done.body.undoUntil).not.toBeNull();
-    expect(done.body.roster.map((r) => [r.attendance, r.marked])).toEqual([
-      ['EXCUSED', true],
-      ['PRESENT', true],
-      ['PRESENT', true],
-      ['PRESENT', true],
+    expect(done.body.roster.map((r) => [r.attendance, r.marked, r.auto])).toEqual([
+      ['EXCUSED', true, false],
+      ['ABSENT', true, true],
+      ['ABSENT', true, true],
+      ['ABSENT', true, true],
     ]);
     expect(await prisma.attendance.count({ where: { lessonId: id } })).toBe(4);
 
@@ -455,6 +489,7 @@ describe('завершення пари', () => {
 });
 
 describe('журнал групи', () => {
+  let pastLessons = 0;
   beforeAll(async () => {
     // кілька оцінок і відміток на проведених парах
     await prisma.lesson.updateMany({
@@ -465,7 +500,13 @@ describe('журнал групи', () => {
     const sep14 = await lessonOn('2026-09-14');
     const [a, b, c] = ctx.enrollments;
     app.clock.today = () => '2026-10-12';
-    for (const lesson of [sep7, sep14]) {
+    // Усі минулі пари відмічені явно: невідмічені після пари стали б авто-«н» (ADR-032)
+    const past = await prisma.lesson.findMany({
+      where: { loadId: ctx.loadId, date: { lt: new Date('2026-10-12') } },
+      select: { id: true },
+    });
+    pastLessons = past.length;
+    for (const { id: lesson } of past) {
       await teacher('PUT', `/lessons/${lesson}/attendance`, {
         marks: [
           { enrollmentId: a, status: 'PRESENT' },
@@ -504,14 +545,19 @@ describe('журнал групи', () => {
     expect(bondar?.summary.risk).toEqual([]);
 
     const kovalenko = res.body.students[1];
-    expect(kovalenko?.summary.absences).toMatchObject({ unexcused: 2 });
+    // усі минулі пари + завершена 12.10 (там він невідмічений → авто-«н»)
+    expect(kovalenko?.summary.absences).toMatchObject({ unexcused: pastLessons + 1 });
     expect(kovalenko?.summary.heldLessons).toBeGreaterThan(0);
     expect(kovalenko?.summary.risk).toEqual(['ABSENCES']);
 
     const melnyk = res.body.students[2];
     expect(melnyk?.summary.average).toBeCloseTo(2.5, 5);
     expect(melnyk?.summary.risk).toContain('LOW_GRADE');
-    expect(Object.keys(res.body.students[3]?.cells ?? {})).toHaveLength(1); // лише заняття 12.10 з завершення пари
+    // Ткачука ніхто не відмічав: після кінця пар система поставила авто-«н»
+    const tkachuk = Object.values(res.body.students[3]?.cells ?? {});
+    expect(tkachuk.length).toBeGreaterThan(1);
+    expect(tkachuk.every((c) => c.auto && c.attendance === 'ABSENT')).toBe(true);
+    expect(res.body.students[3]?.summary.risk).toContain('ABSENCES');
     expect(res.body.load).toMatchObject({
       kind: 'LECTURE',
       discipline: { shortTitle: 'Інф' },
@@ -568,7 +614,8 @@ describe('«Сьогодні»', () => {
   it('другий викладач бачить лише своє; без входу — 401', async () => {
     const res = await teacher2<TodayDto>('GET', '/today');
     expect(res.body.lessons.every((l) => l.teacher.id === ctx.teacher2)).toBe(true);
-    expect(res.body.risk).toEqual([]);
+    // Невідмічені минулі пари стали авто-«н»: ризик лише за пропусками, не за балом
+    expect(res.body.risk.every((r) => r.reasons.every((x) => x === 'ABSENCES'))).toBe(true);
     expect((await app.inject({ method: 'GET', url: '/api/v1/today' })).statusCode).toBe(401);
   });
 });

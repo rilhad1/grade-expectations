@@ -14,6 +14,8 @@ import { dateOf, isoOf } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
 import { semesterScope } from '../semesters/repo.js';
 
+import { sweepAutoAbsent } from './autoAbsent.js';
+
 const isModerator = (ctx: AuthContext) => ctx.roles.includes('MODERATOR');
 
 const loadInclude = {
@@ -182,6 +184,12 @@ export async function loadGradebookData(
     include: { student: true },
     orderBy: [{ student: { lastName: 'asc' } }, { student: { firstName: 'asc' } }],
   });
+  await sweepAutoAbsent(ctx, {
+    groupId: load.groupId,
+    subgroupId: load.subgroupId,
+    lessons,
+    semesterClosed: load.semester.status === 'CLOSED',
+  });
   const lessonIds = lessons.map((l) => l.id);
   const [attendance, grades, assessmentRows] = await Promise.all([
     ctx.db.attendance.findMany({ where: { lessonId: { in: lessonIds }, deletedAt: null } }),
@@ -231,7 +239,8 @@ export async function getGradebook(
 
   const students = enrollments.map((e) => {
     const cells: Record<string, GradebookCell> = {};
-    const cell = (lessonId: string) => (cells[lessonId] ??= { attendance: null, grades: [] });
+    const cell = (lessonId: string) =>
+      (cells[lessonId] ??= { attendance: null, auto: false, grades: [] });
 
     const own = {
       grades: [] as StudentData['grades'],
@@ -239,6 +248,7 @@ export async function getGradebook(
     };
     for (const a of attendance.filter((x) => x.enrollmentId === e.id)) {
       cell(a.lessonId).attendance = a.status;
+      cell(a.lessonId).auto = a.auto;
       own.attendance.push({
         status: a.status,
         date: dateOfLesson.get(a.lessonId) ?? semester.from,

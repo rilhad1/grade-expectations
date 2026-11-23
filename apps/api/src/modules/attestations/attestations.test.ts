@@ -168,6 +168,24 @@ beforeAll(async () => {
   expect((await mod('POST', `/schedules/${draft.body.id}/publish`, {})).status).toBe(200);
   app.clock.today = () => '2026-11-09';
 
+  // Усі минулі пари відмічені явно: невідмічені стали б авто-«н» і зіпсували б пропозиції (ADR-032)
+  const past = await prisma.lesson.findMany({
+    where: { load: { semesterId: ids.semesterId }, date: { lt: new Date('2026-11-09') } },
+    select: { id: true, load: { select: { groupId: true } } },
+  });
+  const enrolled = await prisma.enrollment.findMany({
+    where: { groupId: { in: [...new Set(past.map((l) => l.load.groupId))] }, deletedAt: null },
+    select: { id: true, groupId: true },
+  });
+  await prisma.attendance.createMany({
+    data: past.flatMap((l) =>
+      enrolled
+        .filter((e) => e.groupId === l.load.groupId)
+        .map((e) => ({ lessonId: l.id, enrollmentId: e.id, status: 'PRESENT' as const })),
+    ),
+    skipDuplicates: true,
+  });
+
   // Друга інстанція з Gotenberg (локальний фейк) для PDF
   gotenberg = createServer((req, res) => {
     req.resume();

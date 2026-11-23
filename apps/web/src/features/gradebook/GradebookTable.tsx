@@ -189,7 +189,7 @@ export function GradebookTable({
                 </Td>
                 {lessons.map((l, col) => {
                   const cell = s.cells[l.id];
-                  const state = attendanceState(cell, l);
+                  const state = attendanceState(cell);
                   const grades = cell?.grades ?? [];
                   const isCursor = selection.row === row && selection.col === col;
                   return (

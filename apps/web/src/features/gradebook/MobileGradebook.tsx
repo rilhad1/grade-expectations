@@ -125,7 +125,7 @@ export function MobileGradebook({
       <ul className="m-0 flex list-none flex-col gap-8 p-0">
         {students.map((s) => {
           const cell = s.cells[lesson.id];
-          const state = attendanceState(cell, lesson);
+          const state = attendanceState(cell);
           const grade = cell?.grades.at(-1);
           return (
             <li
@@ -148,7 +148,10 @@ export function MobileGradebook({
                     <button
                       key={b.status}
                       type="button"
-                      aria-pressed={state === ACTIVE_STATE[b.status]}
+                      aria-pressed={
+                        state === ACTIVE_STATE[b.status] ||
+                        (b.status === 'ABSENT' && state === 'auto')
+                      }
                       aria-label={b.name}
                       onClick={() => {
                         onAttendance(s, lesson, b.status);

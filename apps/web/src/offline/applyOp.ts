@@ -35,8 +35,10 @@ export function applyOpToDetail(detail: LessonDetailDto, op: SyncOp): LessonDeta
       return {
         ...detail,
         status: 'HELD',
-        // Сервер фіксує непозначених як присутніх
-        roster: detail.roster.map((r) => ({ ...r, marked: true })),
+        // Сервер фіксує невідмічених як «н» з ознакою auto (ADR-032)
+        roster: detail.roster.map((r) =>
+          r.marked ? r : { ...r, attendance: 'ABSENT' as const, marked: true, auto: true },
+        ),
         undoUntil: new Date(Date.parse(op.at) + UNDO_MS).toISOString(),
       };
     case 'lesson.reopen':
