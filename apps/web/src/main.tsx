@@ -1,3 +1,4 @@
+import '@fontsource-variable/nunito-sans/index.css';
 import '@fontsource/golos-text/cyrillic-400.css';
 import '@fontsource/golos-text/cyrillic-500.css';
 import '@fontsource/golos-text/cyrillic-600.css';
@@ -13,6 +14,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { theme } from './app/theme';
+import './design-system/styles.css';
 import { routeTree } from './routeTree.gen';
 
 const router = createRouter({ routeTree });

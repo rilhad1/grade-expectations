@@ -145,6 +145,7 @@ Node 22 (`.nvmrc`), `pnpm@12.9.1`. З кореня: `pnpm typecheck`, `pnpm lint
 - Маршрути (`apps/web/src/routes`): `login`, `_app` (захищений layout) → `index` (Сьогодні), `schedule`, `gradebook` (+`$loadId`), `lessons/$lessonId`, `attestations` (+`$loadId`), `my-disciplines` (+`$loadId`), `hours`, `more`, `profile`; деканат `_app/admin/{directory,groups,loads,moderation,requests,schedule-builder,semesters}`; `design-system` (демонстрація токенів).
 - Дані: TanStack Query (`networkMode: 'always'`), HTTP-клієнт `api/http.ts` (`ApiError`), офлайн-шар `offline/` (Dexie `ge-offline`: заняття ±2 тижні, outbox, кеш `me`/довідників; `applyOp` застосовує операції локально; `lessonSource`/`gradebookSource` читають мережею з фолбеком на Dexie).
 - UI: MUI 7 із темою з токенів (ADR-022), спільні компоненти `shared/ui`, тексти в `shared/i18n/uk.ts`.
+- **Нова дизайн-система «Свіжа» (ADR-031):** `apps/web/src/design-system/` (Tailwind 3.4 + Radix, токени в `tokens.json` → `pnpm --filter @ge/web tokens` генерує `tokens.css`; Tailwind-відступи за пікселями: `p-8` = 8px). Нові екрани пишуться на ній, MUI і `shared/ui` лишаються до міграції останнього екрана. Огляд: `/design-system` (dev).
 
 ### Домен `@ge/domain` (чисті функції, 100% покриття гілок)
 
