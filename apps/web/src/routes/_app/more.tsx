@@ -1,5 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { MoreScreen } from '../../features/more/MoreScreen';
+import { PagePlaceholder } from '../../app/PagePlaceholder';
+import { uk } from '../../shared/i18n/uk';
 
-export const Route = createFileRoute('/_app/more')({ component: MoreScreen });
+export const Route = createFileRoute('/_app/more')({
+  component: () => <PagePlaceholder title={uk.nav.more} />,
+});

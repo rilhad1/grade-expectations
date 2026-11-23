@@ -1,4 +1,21 @@
-/* Дизайн-система «Свіжа»: токени (CSS-змінні) і утиліти Tailwind. Base/preflight не підключаємо. */
+/* Дизайн-система «Свіжа»: токени (CSS-змінні), reset Tailwind (preflight) і утиліти. */
 @import './tokens.css';
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    background: var(--bg);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+}

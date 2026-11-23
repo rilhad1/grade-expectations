@@ -1,4 +1,3 @@
-import { Alert } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Outlet, createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -7,10 +6,10 @@ import { authClient } from '../api/authClient';
 import { UnauthenticatedError, fetchMe } from '../api/me';
 import { AppShell } from '../app/AppShell';
 import { useLogout } from '../app/useLogout';
+import { EmptyState, Skeleton } from '../design-system';
 import { getMeta } from '../offline/db';
 import { bindUser, setOnSynced, startSync } from '../offline/sync';
 import { uk } from '../shared/i18n/uk';
-import { CardSkeleton } from '../shared/ui/Skeletons';
 
 /** Усі захищені сторінки живуть під цим layout: без сесії — перенаправлення на вхід. */
 export const Route = createFileRoute('/_app')({
@@ -66,8 +65,21 @@ function AppLayout() {
     if (unauthenticated) void navigate({ to: '/login' });
   }, [unauthenticated, navigate]);
 
-  if (isPending) return <CardSkeleton label={uk.common.loading} />;
-  if (me === undefined) return <Alert severity="error">{uk.common.loadError}</Alert>;
+  if (isPending) {
+    return (
+      <div role="status" aria-label={uk.common.loading} className="flex flex-col gap-12 p-24">
+        <Skeleton className="h-32 w-[240px]" />
+        <Skeleton className="h-[160px]" />
+      </div>
+    );
+  }
+  if (me === undefined) {
+    return (
+      <div className="p-24">
+        <EmptyState tone="error" title={uk.common.loadError} />
+      </div>
+    );
+  }
 
   return (
     <AppShell me={me} onLogout={logout}>

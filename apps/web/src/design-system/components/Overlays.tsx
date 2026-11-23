@@ -137,9 +137,9 @@ export function MenuItem({
   children,
   ...rest
 }: ComponentProps<typeof DropdownPrimitive.Item> & {
-  icon?: ComponentType<IconProps>;
-  shortcut?: string;
-  danger?: boolean;
+  icon?: ComponentType<IconProps> | undefined;
+  shortcut?: string | undefined;
+  danger?: boolean | undefined;
 }) {
   return (
     <DropdownPrimitive.Item
@@ -159,6 +159,14 @@ export function MenuItem({
         </span>
       ) : null}
     </DropdownPrimitive.Item>
+  );
+}
+
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return (
+    <DropdownPrimitive.Label className="px-12 pb-4 pt-8 font-sans text-caption font-semibold text-ink-muted">
+      {children}
+    </DropdownPrimitive.Label>
   );
 }
 
@@ -227,7 +235,7 @@ export function Toast({
     <ToastPrimitive.Root
       open={open}
       onOpenChange={onOpenChange}
-      duration={tone === 'success' ? 4000 : Infinity}
+      duration={tone === 'success' ? 4000 : tone === 'warning' ? 8000 : Infinity}
       type={tone === 'danger' ? 'foreground' : 'background'}
       className={cx(
         'flex items-start gap-12 rounded-md border bg-surface px-16 py-12 font-sans text-body-sm text-ink shadow-md',

@@ -1,5 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { ProfileScreen } from '../../features/profile/ProfileScreen';
+import { PagePlaceholder } from '../../app/PagePlaceholder';
+import { uk } from '../../shared/i18n/uk';
 
-export const Route = createFileRoute('/_app/profile')({ component: ProfileScreen });
+export const Route = createFileRoute('/_app/profile')({
+  component: () => <PagePlaceholder title={uk.nav.profile} />,
+});

@@ -11,7 +11,7 @@ import {
 
 import { patch, post } from '../../api/http';
 
-import { suggestYearTitle, type SemesterFormValues } from './SemesterForm';
+import { suggestYearTitle, type SemesterFormValues } from './semesterForm';
 
 /** Створює (за потреби) рік і семестр-чернетку за значеннями форми. */
 export async function createSemesterFromForm(v: SemesterFormValues): Promise<SemesterFullDto> {

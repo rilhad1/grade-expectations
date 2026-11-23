@@ -48,8 +48,6 @@ const sizes = toMap(tokens.size.tokens);
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: ['selector', ":root[data-color-scheme='dark']"],
-  // Preflight вимкнено: поки на екранах живе MUI (CssBaseline), глобальний reset не конфліктує.
-  corePlugins: { preflight: false },
   theme: {
     colors: { transparent: 'transparent', current: 'currentColor', ...toMap(tokens.color.tokens) },
     spacing,
