@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { PagePlaceholder } from '../../../app/PagePlaceholder';
-import { uk } from '../../../shared/i18n/uk';
+import { AttestationList } from '../../../features/attestations/AttestationList';
 
-export const Route = createFileRoute('/_app/attestations/')({
-  component: () => <PagePlaceholder title={uk.nav.attestations} />,
-});
+export const Route = createFileRoute('/_app/attestations/')({ component: AttestationList });
