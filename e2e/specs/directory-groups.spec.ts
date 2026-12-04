@@ -33,3 +33,17 @@ test.describe('Деканат: довідники й групи', () => {
     await expect(detail.getByRole('combobox').first()).toHaveValue('ACTIVE');
   });
 });
+
+test.describe('Деканат: навантаження', () => {
+  test('таблиця навантажень з фільтром за групою', async ({ page }) => {
+    await login(page, users.dekanat);
+    await page.goto('/admin/loads');
+    const rows = page.getByRole('row');
+    await expect(rows.nth(1)).toBeVisible();
+    const before = await rows.count();
+    await page.getByLabel('Група', { exact: true }).selectOption({ index: 1 });
+    await expect.poll(async () => rows.count()).toBeLessThanOrEqual(before);
+    await page.getByRole('button', { name: 'Додати навантаження' }).click();
+    await expect(page.getByRole('dialog', { name: 'Додати навантаження' })).toBeVisible();
+  });
+});
