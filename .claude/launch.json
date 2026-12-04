@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "/bin/zsh",
+      "runtimeArgs": ["-lc", "export PATH=$HOME/.npm-global/bin:$PATH; pnpm dev:apps"],
+      "port": 5173
+    }
+  ]
+}

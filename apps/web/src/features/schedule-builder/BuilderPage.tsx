@@ -139,7 +139,11 @@ export function BuilderPage() {
   const create = useMutation({ mutationFn: () => createDraft(semesterId), onSuccess: refresh });
   const discard = useMutation({
     mutationFn: () => discardDraft(draft?.id ?? ''),
-    onSuccess: refresh,
+    onSuccess: async () => {
+      // Видалену чернетку не перезапитуємо (інакше 404 у консолі)
+      queryClient.removeQueries({ queryKey: ['schedule', draft?.id] });
+      await refresh();
+    },
   });
   const drop = useMutation({
     mutationFn: async ({
