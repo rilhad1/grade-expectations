@@ -1,9 +1,6 @@
-import { ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
-
-import { theme } from '../app/theme';
 
 /** Рендер із QueryClient без повторів (щоб помилки в тестах не затягувались). */
 export function renderWithClient(ui: ReactElement) {
@@ -12,10 +9,6 @@ export function renderWithClient(ui: ReactElement) {
   });
   return {
     client,
-    ...render(
-      <ThemeProvider theme={theme}>
-        <QueryClientProvider client={client}>{ui}</QueryClientProvider>
-      </ThemeProvider>,
-    ),
+    ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>),
   };
 }

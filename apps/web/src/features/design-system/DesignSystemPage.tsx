@@ -1,229 +1,449 @@
-import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
-import { Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { ThemeModeSwitch } from '../../app/ThemeModeSwitch';
-import { disciplinePalette } from '../../app/theme';
-import { uk } from '../../shared/i18n/uk';
 import {
-  CardSkeleton,
-  ControlFormBadge,
+  AttendanceChip,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  ConfirmDialog,
   EmptyState,
+  Field,
+  FilterToggle,
   GradeChip,
-  LessonCard,
-  ListSkeleton,
-  PageHeader,
-  ProgressBar,
-  RoleBadge,
-  StatCard,
-  StatusChip,
-  type LessonCardState,
-  type LessonCardTag,
-} from '../../shared/ui';
+  GroupSwitcher,
+  Icon,
+  Input,
+  JournalCell,
+  Kbd,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
+  Progress,
+  SegmentedControl,
+  Select,
+  Skeleton,
+  Switch,
+  SyncStatus,
+  Table,
+  TableWrap,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Td,
+  Textarea,
+  Th,
+  Toast,
+  ToastProvider,
+  ToastViewport,
+  Tooltip,
+  TooltipProvider,
+  icons,
+} from '../../design-system';
+import type { AttendanceState } from '../../design-system';
+import tokens from '../../design-system/tokens.json';
 
-const t = uk.designSystem;
-
-const SWATCHES: { name: string; color: string }[] = [
-  { name: 'background.default', color: 'background.default' },
-  { name: 'background.paper', color: 'background.paper' },
-  { name: 'ge.surface2', color: 'ge.surface2' },
-  { name: 'ge.sunken', color: 'ge.sunken' },
-  { name: 'divider', color: 'divider' },
-  { name: 'ge.line2', color: 'ge.line2' },
-  { name: 'text.primary', color: 'text.primary' },
-  { name: 'text.secondary', color: 'text.secondary' },
-  { name: 'ge.text3', color: 'ge.text3' },
-  { name: 'primary.main', color: 'primary.main' },
-  { name: 'ge.accentSoft', color: 'ge.accentSoft' },
-  { name: 'ge.okBg', color: 'ge.okBg' },
-  { name: 'ge.warnBg', color: 'ge.warnBg' },
-  { name: 'ge.errBg', color: 'ge.errBg' },
-];
+const ATTENDANCE: AttendanceState[] = ['present', 'absent', 'excused', 'late', 'unmarked', 'auto'];
+const ICON_LIST = Object.entries(icons);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Box
-      component="section"
-      aria-label={title}
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { md: '220px 1fr' },
-        gap: 4,
-        py: 4,
-        borderTop: 1,
-        borderColor: 'divider',
-      }}
-    >
-      <Typography variant="h6" component="h2">
-        {title}
-      </Typography>
-      <Box>{children}</Box>
-    </Box>
+    <section aria-label={title} className="flex flex-col gap-12">
+      <h2 className="m-0 text-title">{title}</h2>
+      {children}
+    </section>
   );
 }
 
-const CARDS: { state: LessonCardState; tag?: LessonCardTag }[] = [
-  { state: 'planned' },
-  { state: 'current', tag: { label: t.cards.current, tone: 'ok' } },
-  { state: 'held', tag: { label: t.cards.held, tone: 'ok' } },
-  { state: 'cancelled', tag: { label: t.cards.cancelled, tone: 'err' } },
-  { state: 'moved', tag: { label: t.cards.moved, tone: 'accent' } },
-  { state: 'substituted', tag: { label: t.cards.substituted, tone: 'warn' } },
-  { state: 'extra', tag: { label: t.cards.extra, tone: 'outline' } },
-];
+const Row = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-12">{children}</div>
+);
 
-/** Внутрішня сторінка огляду дизайн-системи (лише dev-збірка). */
+/** Огляд дизайн-системи «Свіжа» (лише dev-збірка): токени й усі компоненти в обох темах. */
 export function DesignSystemPage() {
-  return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 4 }, py: 4 }}>
-      <PageHeader title={t.title} subtitle={t.intro} actions={<ThemeModeSwitch />} />
+  const [dark, setDark] = useState(
+    () => document.documentElement.getAttribute('data-color-scheme') === 'dark',
+  );
+  const [seg, setSeg] = useState('practice');
+  const [group, setGroup] = useState('32');
+  const [filters, setFilters] = useState({ held: true, future: false });
+  const [dialog, setDialog] = useState(false);
+  const [toast, setToast] = useState(false);
 
-      <Section title={t.colors}>
-        <Stack direction="row" flexWrap="wrap" gap={2}>
-          {SWATCHES.map((s) => (
-            <Box key={s.name} sx={{ width: 132 }}>
-              <Box
-                sx={{
-                  height: 56,
-                  borderRadius: '6px',
-                  bgcolor: s.color,
-                  border: 1,
-                  borderColor: 'divider',
+  const toggleTheme = (next: boolean) => {
+    setDark(next);
+    document.documentElement.setAttribute('data-color-scheme', next ? 'dark' : 'light');
+  };
+
+  return (
+    <TooltipProvider>
+      <ToastProvider>
+        <main className="mx-auto flex max-w-[1180px] flex-col gap-32 bg-bg p-24 font-sans text-body text-ink">
+          <header className="flex flex-wrap items-center justify-between gap-12">
+            <h1 className="m-0 text-display">Дизайн-система «Свіжа»</h1>
+            <Switch label="Темна тема" checked={dark} onCheckedChange={toggleTheme} />
+          </header>
+
+          <Section title="Кольори">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-8">
+              {tokens.color.tokens.map((t) => (
+                <div
+                  key={t.name}
+                  className="flex items-center gap-8 rounded-md border border-border bg-surface p-8"
+                >
+                  <span
+                    className="h-32 w-32 shrink-0 rounded-sm border border-border"
+                    style={{ background: `var(--${t.name})` }}
+                  />
+                  <span className="text-caption">{t.name}</span>
+                </div>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Типографіка">
+            {tokens.type.groups.flatMap((g) =>
+              g.styles.map((s) => (
+                <p
+                  key={s.name}
+                  className="m-0 tabular-nums"
+                  style={{
+                    fontSize: `var(--text-${s.name}-size)`,
+                    lineHeight: `var(--text-${s.name}-leading)`,
+                    fontWeight: s.fontWeight,
+                  }}
+                >
+                  {s.name}: {s.sample}
+                </p>
+              )),
+            )}
+          </Section>
+
+          <Section title="Кнопки">
+            <Row>
+              <Button variant="primary" icon={icons.IconPlus}>
+                Додати заняття
+              </Button>
+              <Button icon={icons.IconDownload}>Експорт</Button>
+              <Button variant="ghost">Скинути відмітки</Button>
+              <Button variant="danger" icon={icons.IconTrash}>
+                Видалити заняття
+              </Button>
+              <Button iconOnly icon={icons.IconArrowBackUp} aria-label="Скасувати дію" />
+              <Button variant="primary" loading>
+                Зберігаємо
+              </Button>
+              <Button variant="primary" disabled>
+                Зберегти
+              </Button>
+            </Row>
+            <Row>
+              <Button size="dense">Щільна</Button>
+              <Button>Звичайна</Button>
+              <Button size="touch" variant="primary">
+                Відмітити всіх присутніми
+              </Button>
+            </Row>
+          </Section>
+
+          <Section title="Поля й вибір">
+            <div className="grid grid-cols-3 gap-16">
+              <Field label="Тема пари">
+                {(c) => <Input placeholder="Принтери: будова та принцип дії" {...c} />}
+              </Field>
+              <Field label="Оцінка" error="Максимум за шкалою групи: 100">
+                {(c) => <Input defaultValue="112" {...c} />}
+              </Field>
+              <Field label="Вид заняття">
+                {(c) => (
+                  <Select {...c}>
+                    <option>Практична</option>
+                    <option>Лекція</option>
+                  </Select>
+                )}
+              </Field>
+              <Field label="Аудиторія" hint="Змінюється в розкладі">
+                {(c) => <Input defaultValue="214" disabled {...c} />}
+              </Field>
+              <Field className="col-span-2" label="Домашнє завдання">
+                {(c) => <Textarea placeholder="Що підготувати до наступної пари" {...c} />}
+              </Field>
+            </div>
+            <Row>
+              <Checkbox label="Відмічено" defaultChecked />
+              <Checkbox label="Не відмічено" />
+              <Checkbox label="Недоступно" disabled />
+              <Switch label="Показати неактивних студентів" />
+            </Row>
+          </Section>
+
+          <Section title="Сегменти, вкладки, групи, фільтри">
+            <Row>
+              <SegmentedControl
+                ariaLabel="Вид заняття"
+                value={seg}
+                onValueChange={setSeg}
+                options={[
+                  { value: 'all', label: 'Усі' },
+                  { value: 'lecture', label: 'Лекції' },
+                  { value: 'practice', label: 'Практичні' },
+                  { value: 'lab', label: 'Лабораторні' },
+                ]}
+              />
+              <GroupSwitcher
+                value={group}
+                onValueChange={setGroup}
+                groups={[
+                  { id: '31', label: 'КІт-31', count: 26 },
+                  { id: '32', label: 'КІт-32', count: 24 },
+                  { id: '33', label: 'КІт-33', count: 22 },
+                  { id: '34', label: 'КІт-34', count: 25 },
+                ]}
+              />
+              <FilterToggle
+                icon={icons.IconCircleCheck}
+                label="Проведені"
+                pressed={filters.held}
+                onPressedChange={(held) => {
+                  setFilters((f) => ({ ...f, held }));
                 }}
               />
-              <Typography variant="caption" className="tnum" color="text.secondary">
-                {s.name}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
-      </Section>
+              <FilterToggle
+                icon={icons.IconCalendarTime}
+                label="Майбутні"
+                pressed={filters.future}
+                onPressedChange={(future) => {
+                  setFilters((f) => ({ ...f, future }));
+                }}
+              />
+            </Row>
+            <Tabs defaultValue="journal">
+              <TabsList>
+                <TabsTrigger value="journal">Журнал</TabsTrigger>
+                <TabsTrigger value="modules">Підсумки модулів</TabsTrigger>
+                <TabsTrigger value="plan">Тематичний план</TabsTrigger>
+              </TabsList>
+              <TabsContent value="journal" className="pt-12 text-body-sm text-ink-muted">
+                Вкладка «Журнал»
+              </TabsContent>
+              <TabsContent value="modules" className="pt-12 text-body-sm text-ink-muted">
+                Вкладка «Підсумки модулів»
+              </TabsContent>
+              <TabsContent value="plan" className="pt-12 text-body-sm text-ink-muted">
+                Вкладка «Тематичний план»
+              </TabsContent>
+            </Tabs>
+          </Section>
 
-      <Section title={t.attendance}>
-        <Stack gap={2}>
-          <Stack direction="row" gap={2} alignItems="center">
-            <StatusChip status="PRESENT" present />
-            <StatusChip status="ABSENT" />
-            <StatusChip status="EXCUSED" />
-            <StatusChip status="LATE" />
-          </Stack>
-          <Stack direction="row" gap={0.5} flexWrap="wrap">
-            {Array.from({ length: 12 }, (_, i) => (
-              <GradeChip key={i} value={i + 1} />
-            ))}
-          </Stack>
-          <Stack direction="row" gap={2} alignItems="center">
-            <GradeChip value={7} />
-            <GradeChip value={4} state="pending" />
-            <GradeChip value={11} state="error" />
-            <GradeChip value={9} state="conflict" />
-            <GradeChip value={10} state="editing" />
-          </Stack>
-        </Stack>
-      </Section>
+          <Section title="Відвідуваність, оцінки, клітинка">
+            <Row>
+              {ATTENDANCE.map((s) => (
+                <AttendanceChip key={s} state={s} />
+              ))}
+              <AttendanceChip state="present" large />
+            </Row>
+            <Row>
+              <GradeChip value={40} />
+              <GradeChip value={64} />
+              <GradeChip value={91} />
+              <GradeChip value={5} max={12} />
+              <GradeChip value={8} max={12} />
+              <GradeChip value={11} max={12} />
+            </Row>
+            <Row>
+              <JournalCell />
+              <JournalCell>
+                <AttendanceChip state="present" />
+              </JournalCell>
+              <JournalCell selected>
+                <AttendanceChip state="present" />
+              </JournalCell>
+              <JournalCell active wide>
+                <GradeChip value={91} />
+              </JournalCell>
+              <JournalCell editing wide>
+                <input
+                  aria-label="Оцінка"
+                  defaultValue="9"
+                  className="w-full border-0 bg-transparent text-center font-bold outline-none"
+                />
+              </JournalCell>
+              <JournalCell error wide>
+                112
+              </JournalCell>
+              <JournalCell sync="pending" wide>
+                <GradeChip value={64} />
+              </JournalCell>
+              <JournalCell sync="conflict" wide>
+                <GradeChip value={55} />
+              </JournalCell>
+              <JournalCell blocked />
+              <JournalCell proposal wide>
+                82
+              </JournalCell>
+            </Row>
+          </Section>
 
-      <Section title={t.disciplines}>
-        <Stack direction="row" gap={1.5} flexWrap="wrap">
-          {disciplinePalette.map((c) => (
-            <Box key={c} sx={{ width: 96, height: 56, borderRadius: '6px', bgcolor: c }} />
-          ))}
-        </Stack>
-      </Section>
+          <Section title="Синхронізація">
+            <Row>
+              <SyncStatus state="synced" />
+              <SyncStatus state="syncing" />
+              <SyncStatus state="pending" count={3} />
+              <SyncStatus state="offline" />
+              <SyncStatus state="conflict" count={1} />
+              <SyncStatus state="pending" count={3} compact />
+            </Row>
+          </Section>
 
-      <Section title={t.typography}>
-        <Stack gap={1}>
-          <Typography variant="h4">{t.title}</Typography>
-          <Typography variant="h5">{t.title}</Typography>
-          <Typography variant="h6">{t.title}</Typography>
-          <Typography>{t.sample}</Typography>
-          <Typography variant="body2">{t.sample}</Typography>
-          <Typography variant="caption">{t.sample}</Typography>
-          <Typography className="tnum" sx={{ fontSize: 20, fontWeight: 600 }}>
-            08:30 · 10,5 · 2 140 · 48 з 72
-          </Typography>
-        </Stack>
-      </Section>
+          <Section title="Таблиця">
+            <TableWrap className="max-h-[220px] max-w-[760px]">
+              <Table dense>
+                <thead>
+                  <tr>
+                    <Th sticky groupEnd>
+                      № і прізвище
+                    </Th>
+                    <Th>12.10</Th>
+                    <Th today>14.10</Th>
+                    <Th>Практична 1</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {['Бондаренко Андрій', 'Гончар Софія', 'Коваль Максим', 'Шевченко Роман'].map(
+                    (n, i) => (
+                      <tr key={n}>
+                        <Td sticky groupEnd>
+                          {i + 1} {n}
+                        </Td>
+                        <Td>
+                          <AttendanceChip state={i === 2 ? 'absent' : 'present'} />
+                        </Td>
+                        <Td today>
+                          <AttendanceChip state={i === 2 ? 'auto' : 'unmarked'} />
+                        </Td>
+                        <Td>{i === 2 ? null : <GradeChip value={[78, 91, 0, 42][i] ?? 0} />}</Td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </Table>
+            </TableWrap>
+          </Section>
 
-      <Section title={t.controls}>
-        <Stack gap={3}>
-          <Stack direction="row" gap={1.5} flexWrap="wrap">
-            <Button variant="contained">{t.primary}</Button>
-            <Button variant="outlined">{t.secondary}</Button>
-            <Button>{t.text}</Button>
-            <Button variant="outlined" color="error">
-              {t.danger}
-            </Button>
-            <Button variant="contained" disabled>
-              {t.primary}
-            </Button>
-            <Button variant="contained" startIcon={<CalendarMonthIcon />}>
-              {t.primary}
-            </Button>
-          </Stack>
-          <Stack direction="row" gap={2} flexWrap="wrap" alignItems="flex-start">
-            <TextField label={t.field} size="small" />
-            <TextField
-              label={t.field}
-              size="small"
-              defaultValue="13"
-              error
-              helperText={t.fieldError}
+          <Section title="Картки, бейджі, прогрес, скелетон, стани">
+            <Row>
+              <Badge>Лекція</Badge>
+              <Badge tone="success" icon={icons.IconCircleCheck}>
+                Підтверджено
+              </Badge>
+              <Badge tone="warning" icon={icons.IconAlertTriangle}>
+                Пропозиція
+              </Badge>
+              <Badge tone="danger" icon={icons.IconAlertCircle}>
+                Є пропуски
+              </Badge>
+              <Badge tone="info" icon={icons.IconArrowsExchange}>
+                Потік
+              </Badge>
+            </Row>
+            <div className="grid grid-cols-2 gap-16">
+              <Card>
+                <b>Периферійні пристрої</b>
+                <p className="mb-12 mt-0 text-caption text-ink-muted">КІт-31…34 · лекція</p>
+                <Progress value={62} label="Години за планом" />
+                <p className="mb-0 mt-4 text-caption text-ink-muted">Проведено 31 з 50 годин</p>
+              </Card>
+              <Card selected>
+                <b>Периферійні пристрої</b>
+                <p className="mb-12 mt-0 text-caption text-ink-muted">КІт-32 · практична</p>
+                <Skeleton className="w-[60%]" />
+              </Card>
+            </div>
+            <EmptyState
+              icon={icons.IconUsers}
+              title="У групі ще немає студентів"
+              description="Додайте студентів у розділі «Групи», і журнал з'явиться тут."
+              action={<Button variant="primary">Відкрити групи</Button>}
             />
-            <TextField label={t.field} size="small" defaultValue={uk.theme.dark} disabled />
-          </Stack>
-        </Stack>
-      </Section>
+          </Section>
 
-      <Section title={t.lessonCards}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-            gap: 2,
-          }}
-        >
-          {CARDS.map(({ state, tag }) => (
-            <LessonCard
-              key={state}
-              color={disciplinePalette[state === 'moved' ? 1 : state === 'substituted' ? 3 : 0]}
-              title={t.sample}
-              kind="ПР"
-              meta={['ПДт-12 · ауд. 214']}
-              state={state}
-              {...(tag && { tag })}
-              minHeight={112}
+          <Section title="Діалоги, меню, підказки, тости">
+            <Row>
+              <Button
+                onClick={() => {
+                  setDialog(true);
+                }}
+              >
+                Діалог підтвердження
+              </Button>
+              <Menu>
+                <MenuTrigger asChild>
+                  <Button icon={icons.IconDotsVertical}>Дії</Button>
+                </MenuTrigger>
+                <MenuContent>
+                  <MenuItem icon={icons.IconChecks} shortcut="Б">
+                    Усі присутні
+                  </MenuItem>
+                  <MenuItem icon={icons.IconArrowBackUp} shortcut="Ctrl+Z">
+                    Скасувати
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem icon={icons.IconTrash} danger>
+                    Очистити клітинки
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
+              <Tooltip content="Студента не відмічено: оцінку можна поставити лише присутньому">
+                <Button iconOnly icon={icons.IconLock} aria-label="Заблоковано" />
+              </Tooltip>
+              <Button
+                onClick={() => {
+                  setToast(true);
+                }}
+              >
+                Показати тост конфлікту
+              </Button>
+              <span className="text-caption text-ink-muted">
+                Клавіші: <Kbd>Б</Kbd> <Kbd>н</Kbd> <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd>
+              </span>
+            </Row>
+            <ConfirmDialog
+              open={dialog}
+              onOpenChange={setDialog}
+              title="Студента не відмічено"
+              description="Відмітити присутнім і поставити оцінку?"
+              confirmLabel="Відмітити й поставити"
+              onConfirm={() => undefined}
             />
-          ))}
-        </Box>
-      </Section>
+            <Toast
+              tone="danger"
+              title="Зміну замінено новішою з іншого пристрою"
+              description="Було 64 → стало 70"
+              open={toast}
+              onOpenChange={setToast}
+            />
+          </Section>
 
-      <Section title={t.badges}>
-        <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap">
-          <RoleBadge role="TEACHER" />
-          <RoleBadge role="MODERATOR" />
-          <ControlFormBadge form="EXAM" />
-          <ControlFormBadge form="CREDIT" />
-        </Stack>
-      </Section>
-
-      <Section title={t.states}>
-        <Stack gap={3}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 2 }}>
-            <StatCard label={uk.hours.columns.planned} value={306} suffix="год" />
-            <StatCard label={uk.hours.columns.held} value={186} suffix="год · 61%" />
-            <StatCard label={uk.hours.columns.deficit} value="−4" tone="warn" />
-          </Box>
-          <ProgressBar value={0.64} label={t.loading} />
-          <EmptyState
-            icon={<CalendarMonthIcon />}
-            title={t.emptyTitle}
-            description={t.emptyText}
-            action={<Button variant="outlined">{t.emptyAction}</Button>}
-          />
-          <CardSkeleton label={t.loading} />
-          <ListSkeleton label={t.loading} />
-        </Stack>
-      </Section>
-    </Box>
+          <Section title="Іконки">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-8">
+              {ICON_LIST.map(([name, Glyph]) => (
+                <div
+                  key={name}
+                  className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-8 text-center"
+                >
+                  <Icon as={Glyph} />
+                  <code className="text-caption text-ink-muted">{name.replace(/^Icon/, '')}</code>
+                </div>
+              ))}
+            </div>
+          </Section>
+        </main>
+        <ToastViewport />
+      </ToastProvider>
+    </TooltipProvider>
   );
 }

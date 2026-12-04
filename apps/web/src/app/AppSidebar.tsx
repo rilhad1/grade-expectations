@@ -1,248 +1,118 @@
 import type { MeResponse } from '@ge/shared';
-import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft';
-import { Box, ButtonBase, Tooltip, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Link } from '@tanstack/react-router';
 
+import { Badge, Icon } from '../design-system';
+import { cx } from '../design-system/cx';
+import { IconChevronLeft, IconChevronRight } from '../design-system/icons';
 import { uk } from '../shared/i18n/uk';
-import { LinkBase } from '../shared/ui/links';
 
 import { UserMenu } from './UserMenu';
 import type { NavItem } from './nav';
-import { useSidebarStore } from './sidebarStore';
 
-/** Згорнута панель — на середніх екранах за замовчуванням, далі за вибором користувача. */
-export function useSidebarCollapsed(): boolean {
-  const theme = useTheme();
-  const wide = useMediaQuery(theme.breakpoints.up('lg'));
-  const stored = useSidebarStore((s) => s.collapsed);
-  return stored ?? !wide;
-}
-
-const itemSx = (selected: boolean, collapsed: boolean) => ({
-  position: 'relative',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 1.5,
-  height: 36,
-  px: collapsed ? 0 : 1.25,
-  justifyContent: collapsed ? 'center' : 'flex-start',
-  borderRadius: '6px',
-  fontSize: 14,
-  fontWeight: 500,
-  whiteSpace: 'nowrap',
-  textDecoration: 'none',
-  color: selected ? 'primary.main' : 'text.secondary',
-  bgcolor: selected ? 'ge.accentSoft' : 'transparent',
-  '&:hover': { bgcolor: selected ? 'ge.accentSoft' : 'ge.sunken' },
-});
-
-function Count({ value, collapsed }: { value: number; collapsed: boolean }) {
+/** Посилання навігації; активний розділ позначено `aria-current="page"` і заливкою. */
+export function NavLink({
+  item,
+  collapsed,
+  requestsCount,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  requestsCount: number;
+}) {
+  const count = item.badge === 'requests' ? requestsCount : 0;
   return (
-    <Box
-      component="span"
-      className="tnum"
-      sx={{
-        minWidth: collapsed ? 16 : 22,
-        height: collapsed ? 16 : 20,
-        px: collapsed ? 0.5 : 0.75,
-        borderRadius: '10px',
-        bgcolor: 'primary.main',
-        color: 'primary.contrastText',
-        fontSize: collapsed ? 10 : 12,
-        fontWeight: 600,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        ...(collapsed && { position: 'absolute', top: 2, right: 8 }),
-      }}
+    <Link
+      to={item.to}
+      activeOptions={{ exact: item.to === '/' }}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
+      className={cx(
+        'flex min-h-control-default items-center gap-12 rounded-md px-12 font-sans text-body-sm font-semibold text-ink no-underline',
+        'hover:bg-accent-soft focus-visible:outline-none focus-visible:shadow-focus',
+        'data-[status=active]:bg-accent-soft data-[status=active]:text-accent-ink',
+        collapsed && 'justify-center px-0',
+      )}
     >
-      {value}
-    </Box>
+      <Icon as={item.icon} />
+      {collapsed ? null : <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {count > 0 && !collapsed ? <Badge tone="warning">{count}</Badge> : null}
+    </Link>
   );
 }
 
-/** Бічна панель десктопу: бренд, розділи, «Деканат», згортання, меню користувача. */
+/** Бічне меню ноутбука: розділи викладача, блок «Деканат», згортання, користувач. */
 export function AppSidebar({
   me,
   items,
-  path,
   requestsCount,
+  collapsed,
+  onToggle,
   onLogout,
 }: {
   me: MeResponse;
-  items: readonly NavItem[];
-  path: string;
+  items: NavItem[];
   requestsCount: number;
+  collapsed: boolean;
+  onToggle: () => void;
   onLogout: () => void;
 }) {
-  const collapsed = useSidebarCollapsed();
-  const setCollapsed = useSidebarStore((s) => s.setCollapsed);
   const main = items.filter((i) => i.section === 'main');
   const dean = items.filter((i) => i.section === 'dean');
-
-  const link = (item: NavItem) => {
-    const selected = item.to === '/' ? path === '/' : path.startsWith(item.to);
-    const count = item.badge === 'requests' ? requestsCount : 0;
-    const Icon = item.icon;
-    const label = count > 0 ? `${item.label}, ${String(count)}` : item.label;
-    const node = (
-      <LinkBase
-        key={item.to}
-        to={item.to}
-        aria-label={collapsed ? label : undefined}
-        aria-current={selected ? 'page' : undefined}
-        sx={itemSx(selected, collapsed)}
-      >
-        <Icon sx={{ fontSize: 18, flexShrink: 0 }} />
-        {!collapsed && (
-          <Box component="span" sx={{ flex: 1 }}>
-            {item.label}
-          </Box>
-        )}
-        {count > 0 && <Count value={count} collapsed={collapsed} />}
-      </LinkBase>
-    );
-    return collapsed ? (
-      <Tooltip key={item.to} title={item.label} placement="right">
-        {node}
-      </Tooltip>
-    ) : (
-      node
-    );
-  };
-
   return (
-    <Box
-      component="nav"
-      aria-label={uk.nav.menu}
-      sx={{
-        position: 'sticky',
-        top: 0,
-        alignSelf: 'start',
-        width: collapsed ? 72 : 248,
-        height: '100vh',
-        flexShrink: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        bgcolor: 'ge.surface2',
-        borderRight: 1,
-        borderColor: 'divider',
-        transition: 'width .15s ease',
-      }}
+    <aside
+      className={cx(
+        'sticky top-0 hidden h-screen shrink-0 flex-col gap-4 border-r border-border bg-surface p-12 md:flex',
+        collapsed ? 'w-sidebar-w-mini' : 'w-sidebar-w',
+      )}
     >
-      <Box
-        sx={{
-          height: 64,
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: collapsed ? 'center' : 'flex-start',
-          gap: 1.25,
-          px: collapsed ? 0 : 2.5,
-          borderBottom: 1,
-          borderColor: 'divider',
-        }}
+      <div
+        className={cx(
+          'flex min-h-control-default items-center px-12 font-sans text-heading text-accent-ink',
+          collapsed && 'justify-center px-0',
+        )}
       >
-        <Box
-          aria-hidden
-          sx={{
-            width: 32,
-            height: 32,
-            borderRadius: '6px',
-            bgcolor: 'primary.main',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            gap: '4px',
-            px: 1,
-            flexShrink: 0,
-            '& i': {
-              display: 'block',
-              height: 2,
-              borderRadius: '1px',
-              bgcolor: 'primary.contrastText',
-            },
-          }}
-        >
-          <i />
-          <i style={{ width: '70%' }} />
-          <i style={{ width: '45%' }} />
-        </Box>
-        {!collapsed && (
-          <Box sx={{ minWidth: 0 }}>
-            <Typography
-              noWrap
-              sx={{ fontSize: 15, fontWeight: 600, lineHeight: '18px', letterSpacing: '-0.01em' }}
-            >
-              {uk.app.name}
-            </Typography>
-            <Typography
-              noWrap
-              variant="caption"
-              color="ge.text3"
-              component="div"
-              sx={{ fontWeight: 400 }}
-            >
-              {me.organization.title}
-            </Typography>
-          </Box>
-        )}
-      </Box>
-
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', py: 1 }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', px: 1.5 }}>
-          {main.map(link)}
-        </Box>
-        {dean.length > 0 && (
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
-              px: 1.5,
-              pt: 1,
-              mt: 0.5,
-              borderTop: 1,
-              borderColor: 'divider',
-            }}
-          >
-            {!collapsed && (
-              <Typography
-                variant="caption"
-                color="ge.text3"
-                sx={{ px: 1.25, pt: 0.5, pb: 0.5, fontWeight: 600 }}
-              >
+        {collapsed ? 'GE' : uk.app.name}
+      </div>
+      <nav aria-label={uk.nav.menu} className="flex flex-col gap-2">
+        {main.map((item) => (
+          <NavLink key={item.to} item={item} collapsed={collapsed} requestsCount={requestsCount} />
+        ))}
+        {dean.length > 0 ? (
+          <div role="group" aria-label={uk.nav.dean} className="mt-12 flex flex-col gap-2">
+            {collapsed ? (
+              <hr className="m-0 mb-4 h-px w-full border-0 bg-border" />
+            ) : (
+              <span className="px-12 pb-4 font-sans text-caption font-semibold text-ink-muted">
                 {uk.nav.dean}
-              </Typography>
+              </span>
             )}
-            {dean.map(link)}
-          </Box>
+            {dean.map((item) => (
+              <NavLink
+                key={item.to}
+                item={item}
+                collapsed={collapsed}
+                requestsCount={requestsCount}
+              />
+            ))}
+          </div>
+        ) : null}
+      </nav>
+      <div className="flex-1" />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={collapsed ? uk.nav.expandPanel : uk.nav.collapsePanel}
+        title={collapsed ? uk.nav.expandPanel : uk.nav.collapsePanel}
+        className={cx(
+          'flex min-h-control-default cursor-pointer items-center gap-12 rounded-md border-0 bg-transparent px-12 font-sans text-body-sm text-ink-muted',
+          'hover:bg-accent-soft hover:text-ink focus-visible:outline-none focus-visible:shadow-focus',
+          collapsed && 'justify-center px-0',
         )}
-      </Box>
-
-      <Box sx={{ px: 1.5, py: 1 }}>
-        <ButtonBase
-          aria-label={collapsed ? uk.nav.expandPanel : uk.nav.collapsePanel}
-          onClick={() => {
-            setCollapsed(!collapsed);
-          }}
-          sx={{
-            ...itemSx(false, collapsed),
-            width: '100%',
-            fontSize: 13,
-            fontWeight: 400,
-            color: 'ge.text3',
-          }}
-        >
-          <KeyboardDoubleArrowLeft
-            sx={{ fontSize: 18, flexShrink: 0, ...(collapsed && { transform: 'scaleX(-1)' }) }}
-          />
-          {!collapsed && uk.nav.collapse}
-        </ButtonBase>
-      </Box>
-
-      <Box sx={{ p: 1.5, borderTop: 1, borderColor: 'divider' }}>
-        <UserMenu me={me} onLogout={onLogout} collapsed={collapsed} />
-      </Box>
-    </Box>
+      >
+        <Icon as={collapsed ? IconChevronRight : IconChevronLeft} />
+        {collapsed ? null : uk.nav.collapse}
+      </button>
+      <UserMenu me={me} onLogout={onLogout} collapsed={collapsed} />
+    </aside>
   );
 }

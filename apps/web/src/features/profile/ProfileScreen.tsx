@@ -1,28 +1,15 @@
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import {
-  Alert,
-  Box,
-  Button,
-  List,
-  ListItem,
-  ListItemText,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
+  documentFileUrl,
   fetchCalendar,
   fetchDocuments,
   rotateCalendar,
-  documentFileUrl,
 } from '../../api/attestations';
+import { Button, Card, ConfirmDialog, Input } from '../../design-system';
+import { IconCopy } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
-import { PageHeader } from '../../shared/ui/PageHeader';
 import { DocumentJobStatus } from '../documents/DocumentJobStatus';
 import { useDocumentJob } from '../documents/useDocumentJob';
 
@@ -41,43 +28,28 @@ export function ProfileScreen() {
   const documents = useQuery({ queryKey: ['documents'], queryFn: fetchDocuments });
   const exportJob = useDocumentJob();
   const [copied, setCopied] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
 
   const url = feed.data ? `${window.location.origin}${feed.data.path}` : '';
+  const ready = documents.data?.items.filter((d) => d.status === 'READY') ?? [];
+  const error = feed.error ?? rotate.error ?? exportJob.error;
 
   return (
-    <>
-      <PageHeader title={t.title} />
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: 'repeat(2, minmax(0, 1fr))' },
-          gap: 2.5,
-          alignItems: 'start',
-        }}
-      >
-        <Paper
-          variant="outlined"
-          component="section"
-          aria-label={t.calendarTitle}
-          sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}
-        >
-          <Typography variant="h6" component="h2" gutterBottom>
-            {t.calendarTitle}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t.calendarHint}
-          </Typography>
-          <ErrorAlert error={feed.error ?? rotate.error} />
-          <Stack direction="row" spacing={1} alignItems="center">
-            <TextField
-              fullWidth
-              size="small"
-              value={url}
-              slotProps={{ htmlInput: { readOnly: true, 'aria-label': t.calendarLink } }}
-            />
+    <div className="flex flex-col gap-16">
+      <h1 className="m-0 text-title">{t.title}</h1>
+      {error ? (
+        <p role="alert" className="m-0 text-body-sm font-semibold text-danger-fg">
+          {error.message}
+        </p>
+      ) : null}
+      <div className="grid grid-cols-1 items-start gap-24 lg:grid-cols-2">
+        <Card role="region" aria-label={t.calendarTitle} className="flex flex-col gap-16 p-24">
+          <h2 className="m-0 text-heading">{t.calendarTitle}</h2>
+          <p className="m-0 text-body-sm text-ink-muted">{t.calendarHint}</p>
+          <div className="flex items-center gap-8">
+            <Input readOnly value={url} aria-label={t.calendarLink} />
             <Button
-              variant="outlined"
-              startIcon={<ContentCopyIcon />}
+              icon={IconCopy}
               disabled={url === ''}
               onClick={() => {
                 void navigator.clipboard.writeText(url).then(() => {
@@ -87,56 +59,33 @@ export function ProfileScreen() {
             >
               {copied ? t.copied : t.copy}
             </Button>
-          </Stack>
-          <Button
-            color="error"
-            variant="outlined"
-            size="small"
-            sx={{ alignSelf: 'flex-start' }}
-            disabled={rotate.isPending}
-            onClick={() => {
-              if (window.confirm(t.rotateConfirm)) {
-                setCopied(false);
-                rotate.mutate();
-              }
-            }}
-          >
-            {t.rotate}
-          </Button>
-          <Box
-            component="ol"
-            sx={{
-              m: 0,
-              pl: 2.5,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.75,
-              fontSize: 13,
-              color: 'text.secondary',
-            }}
-          >
+          </div>
+          <div>
+            <Button
+              variant="danger"
+              size="dense"
+              loading={rotate.isPending}
+              onClick={() => {
+                setConfirmRotate(true);
+              }}
+            >
+              {t.rotate}
+            </Button>
+          </div>
+          <ol className="m-0 flex flex-col gap-4 pl-[20px] text-body-sm text-ink-muted">
             {t.steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
-          </Box>
-        </Paper>
+          </ol>
+        </Card>
 
-        <Paper
-          variant="outlined"
-          component="section"
-          aria-label={t.exportTitle}
-          sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}
-        >
-          <Typography variant="h6" component="h2" gutterBottom>
-            {t.exportTitle}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t.exportHint}
-          </Typography>
-          <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
+        <Card role="region" aria-label={t.exportTitle} className="flex flex-col gap-16 p-24">
+          <h2 className="m-0 text-heading">{t.exportTitle}</h2>
+          <p className="m-0 text-body-sm text-ink-muted">{t.exportHint}</p>
+          <div className="flex flex-wrap items-center gap-16">
             <Button
-              variant="contained"
-              disabled={exportJob.busy}
+              variant="primary"
+              loading={exportJob.busy}
               onClick={() => {
                 exportJob.start({ kind: 'DATA_EXPORT' });
               }}
@@ -144,39 +93,42 @@ export function ProfileScreen() {
               {t.exportStart}
             </Button>
             <DocumentJobStatus document={exportJob.document} />
-          </Stack>
-          <ErrorAlert error={exportJob.error} />
-
-          {(documents.data?.items.length ?? 0) > 0 && (
-            <>
-              <Typography variant="subtitle2" sx={{ mt: 3 }}>
-                {t.recent}
-              </Typography>
-              <List dense>
-                {documents.data?.items
-                  .filter((d) => d.status === 'READY')
-                  .map((d) => (
-                    <ListItem key={d.id} disableGutters>
-                      <ListItemText
-                        primary={
-                          <a href={documentFileUrl(d.id)} download={d.fileName ?? true}>
-                            {d.fileName ?? d.id}
-                          </a>
-                        }
-                        secondary={new Date(d.createdAt).toLocaleString('uk-UA')}
-                      />
-                    </ListItem>
-                  ))}
-              </List>
-            </>
-          )}
-          {documents.isSuccess && documents.data.items.length === 0 && (
-            <Alert severity="info" sx={{ mt: 2 }}>
-              {t.noDocuments}
-            </Alert>
-          )}
-        </Paper>
-      </Box>
-    </>
+          </div>
+          <h3 className="m-0 text-label">{t.recent}</h3>
+          {ready.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-8 p-0">
+              {ready.map((d) => (
+                <li key={d.id} className="flex flex-col">
+                  <a
+                    href={documentFileUrl(d.id)}
+                    download={d.fileName ?? true}
+                    className="text-body-sm font-semibold text-accent-ink"
+                  >
+                    {d.fileName ?? d.id}
+                  </a>
+                  <span className="text-caption text-ink-muted">
+                    {new Date(d.createdAt).toLocaleString('uk-UA')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : documents.isSuccess ? (
+            <p className="m-0 text-body-sm text-ink-muted">{t.noDocuments}</p>
+          ) : null}
+        </Card>
+      </div>
+      <ConfirmDialog
+        open={confirmRotate}
+        onOpenChange={setConfirmRotate}
+        title={t.rotate}
+        description={t.rotateConfirm}
+        confirmLabel={t.rotate}
+        destructive
+        onConfirm={() => {
+          setCopied(false);
+          rotate.mutate();
+        }}
+      />
+    </div>
   );
 }

@@ -1,27 +1,31 @@
-import SearchIcon from '@mui/icons-material/Search';
-import { Box, Chip, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 
+import { Badge, Card, Input } from '../../design-system';
+import { cx } from '../../design-system/cx';
 import { uk } from '../../shared/i18n/uk';
-import { DisciplineDot } from '../../shared/ui/DisciplineDot';
-import { disciplineTone } from '../../shared/ui/discipline';
 
 import { startDrag } from './ScheduleGrid';
 import { loadCaption, type UnplacedLoad } from './model';
+
+type Kind = UnplacedLoad['load']['kind'];
 
 /** Ліва панель: навантаження, ще не розставлене в розклад. Картки перетягуються в сітку. */
 export function UnplacedPanel({
   items,
   disabled,
   roomView,
+  className,
 }: {
   items: readonly UnplacedLoad[];
   disabled: boolean;
   roomView: boolean;
+  className?: string;
 }) {
   const [text, setText] = useState('');
-  const [kind, setKind] = useState<UnplacedLoad['load']['kind'] | null>(null);
+  const [pickedKind, setKind] = useState<Kind | null>(null);
   const kinds = [...new Set(items.map((i) => i.load.kind))];
+  // Фільтр виду, що зник зі списку (усе розставлено), не повинен ховати решту
+  const kind = pickedKind !== null && kinds.includes(pickedKind) ? pickedKind : null;
   const needle = text.trim().toLowerCase();
   const shown = items.filter(
     ({ load }) =>
@@ -30,113 +34,83 @@ export function UnplacedPanel({
         `${loadCaption(load)} ${load.teacher.fullName}`.toLowerCase().includes(needle)),
   );
   return (
-    <Paper
-      variant="outlined"
-      component="section"
+    <Card
+      role="region"
       aria-labelledby="loads-panel"
-      sx={{
-        p: 1.5,
-        width: '100%',
-        maxHeight: { lg: 'calc(100vh - 220px)' },
-        overflow: 'auto',
-      }}
+      className={cx(
+        'flex w-full flex-col gap-8 p-12 lg:max-h-[calc(100vh-220px)] lg:overflow-auto',
+        className,
+      )}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
-        <Typography id="loads-panel" variant="subtitle1" component="h2">
+      <div className="flex items-center justify-between gap-8">
+        <h2 id="loads-panel" className="m-0 text-title">
           {uk.builder.loadsPanel}
-        </Typography>
-        <Chip
-          size="small"
-          color={items.length > 0 ? 'warning' : 'default'}
-          label={`${uk.builder.unplaced}: ${String(items.length)}`}
-        />
-      </Box>
-      <TextField
-        size="small"
-        fullWidth
+        </h2>
+        <Badge tone={items.length > 0 ? 'warning' : 'success'}>
+          {uk.builder.unplaced}: {items.length}
+        </Badge>
+      </div>
+      <Input
+        aria-label={uk.builder.filterLoads}
         placeholder={uk.builder.filterLoads}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
         }}
-        slotProps={{
-          htmlInput: { 'aria-label': uk.builder.filterLoads },
-          input: {
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
-          },
-        }}
-        sx={{ mb: 1 }}
       />
-      {kinds.length > 1 && (
-        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-          <Chip
-            size="small"
-            label={uk.gradebook.kindFilter.ALL}
-            color={kind === null ? 'primary' : 'default'}
-            onClick={() => {
-              setKind(null);
-            }}
-          />
-          {kinds.map((k) => (
-            <Chip
-              key={k}
-              size="small"
-              label={uk.loads.kindsShort[k]}
-              color={kind === k ? 'primary' : 'default'}
+      {kinds.length > 1 ? (
+        <div className="flex flex-wrap gap-4">
+          {[null, ...kinds].map((k) => (
+            <button
+              key={k ?? 'all'}
+              type="button"
+              aria-pressed={kind === k}
               onClick={() => {
-                setKind(kind === k ? null : k);
+                setKind(k);
               }}
-            />
+              className={cx(
+                'min-h-control-dense cursor-pointer rounded-pill border border-solid px-12 font-sans text-body-sm focus-visible:outline-none focus-visible:shadow-focus',
+                kind === k
+                  ? 'border-accent bg-accent text-on-accent'
+                  : 'border-border bg-surface text-ink',
+              )}
+            >
+              {k === null ? uk.gradebook.kindFilter.ALL : uk.loads.kindsShort[k]}
+            </button>
           ))}
-        </Stack>
-      )}
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+        </div>
+      ) : null}
+      <p className="m-0 text-caption text-ink-muted">
         {roomView ? uk.builder.unplacedRoomView : uk.builder.unplacedHint}
-      </Typography>
-      {!roomView && items.length === 0 && (
-        <Typography variant="body2" color="text.secondary">
-          {uk.builder.unplacedEmpty}
-        </Typography>
-      )}
-      <Stack spacing={1}>
+      </p>
+      {!roomView && items.length === 0 ? (
+        <p className="m-0 text-body-sm text-ink-muted">{uk.builder.unplacedEmpty}</p>
+      ) : null}
+      <div className="flex flex-col gap-8">
         {shown.map(({ load, missingHours, pairsPerWeek }) => (
-          <Box
+          <div
             key={load.id}
             draggable={!disabled}
             data-testid={`load-${load.id}`}
             onDragStart={(e) => {
               startDrag(e, { kind: 'load', id: load.id });
             }}
-            sx={{
-              p: 1,
-              borderRadius: '6px',
-              border: 1,
-              borderColor: disciplineTone(load.discipline.color).border,
-              cursor: disabled ? 'default' : 'grab',
-              bgcolor: disciplineTone(load.discipline.color).tint,
-            }}
+            style={{ borderLeftColor: load.discipline.color }}
+            className={cx(
+              'flex flex-col rounded-sm border border-l-4 border-solid border-border bg-surface-sunken p-8',
+              disabled ? 'cursor-default' : 'cursor-grab',
+            )}
           >
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              <DisciplineDot color={load.discipline.color} size={8} />
+            <span className="text-body-sm font-semibold">
               {loadCaption(load)} · {uk.loads.kindsShort[load.kind]}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" component="div">
-              {load.teacher.fullName}
-            </Typography>
-            <Typography
-              variant="caption"
-              component="div"
-              sx={{ fontVariantNumeric: 'tabular-nums' }}
-            >
+            </span>
+            <span className="text-caption text-ink-muted">{load.teacher.fullName}</span>
+            <span className="text-caption tabular-nums">
               ≈{pairsPerWeek} {uk.builder.perWeek} · {uk.builder.missing} {missingHours} год
-            </Typography>
-          </Box>
+            </span>
+          </div>
         ))}
-      </Stack>
-    </Paper>
+      </div>
+    </Card>
   );
 }

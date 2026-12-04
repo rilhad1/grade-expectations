@@ -1,46 +1,26 @@
-import { screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
-
-import { uk } from '../../shared/i18n/uk';
-import { renderWithClient } from '../../test/renderWithProviders';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 import { DesignSystemPage } from './DesignSystemPage';
 
-beforeAll(() => {
-  window.matchMedia = (query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    onchange: null,
-    dispatchEvent: () => false,
-  });
-});
-
 describe('DesignSystemPage', () => {
-  it('показує всі розділи й усі стани картки заняття', () => {
-    renderWithClient(<DesignSystemPage />);
+  it('показує всі розділи системи', () => {
+    render(<DesignSystemPage />);
     expect(
-      screen.getByRole('heading', { level: 1, name: uk.designSystem.title }),
+      screen.getByRole('heading', { level: 1, name: 'Дизайн-система «Свіжа»' }),
     ).toBeInTheDocument();
     for (const name of [
-      'colors',
-      'attendance',
-      'disciplines',
-      'typography',
-      'controls',
-      'lessonCards',
-      'badges',
-      'states',
-    ] as const) {
-      expect(screen.getByRole('region', { name: uk.designSystem[name] })).toBeInTheDocument();
-    }
-    // «Заплановано» — картка без тегу
-    for (const [state, label] of Object.entries(uk.designSystem.cards)) {
-      if (state === 'planned') continue;
-      expect(screen.getByText(label)).toBeInTheDocument();
+      'Кольори',
+      'Типографіка',
+      'Кнопки',
+      'Поля й вибір',
+      'Відвідуваність, оцінки, клітинка',
+      'Синхронізація',
+      'Таблиця',
+      'Діалоги, меню, підказки, тости',
+      'Іконки',
+    ]) {
+      expect(screen.getByRole('region', { name })).toBeInTheDocument();
     }
   });
 });

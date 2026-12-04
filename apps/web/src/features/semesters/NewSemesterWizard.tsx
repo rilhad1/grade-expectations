@@ -6,37 +6,44 @@ import type {
   PromoteGroupsResult,
   SemesterFullDto,
 } from '@ge/shared';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  List,
-  ListItem,
-  MenuItem,
-  Step,
-  StepLabel,
-  Stepper,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { q } from '../../api/queries';
 import { semesterLabel } from '../../app/semesterLabel';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  Field,
+  Select,
+} from '../../design-system';
+import { cx } from '../../design-system/cx';
+import { IconCheck } from '../../design-system/icons';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
-import { SemesterForm, emptySemesterValues, type SemesterFormValues } from './SemesterForm';
+import { SemesterForm } from './SemesterFields';
 import { cloneSemester, createSemesterFromForm, promoteGroups } from './api';
+import { emptySemesterValues, type SemesterFormValues } from './semesterForm';
 
 const w = uk.semesters.wizard;
+
+function Note({ tone, children }: { tone: 'success' | 'warning' | 'info'; children: string }) {
+  const cls = {
+    success: 'bg-success-bg text-success-fg',
+    warning: 'bg-warning-bg text-warning-fg',
+    info: 'bg-info-bg text-info-fg',
+  }[tone];
+  return (
+    <p role="status" className={cx('m-0 rounded-md p-12 text-body-sm font-semibold', cls)}>
+      {children}
+    </p>
+  );
+}
 
 /** Крок 2: переведення груп з попереднього навчального року. */
 function GroupsStep({
@@ -56,7 +63,7 @@ function GroupsStep({
   const groups = useQuery({ ...q.groups(sourceYearId), enabled: sourceYearId !== '' });
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const items: GroupDto[] = groups.data ?? [];
-  // За замовчуванням вибрано всі групи, у назві яких можна підняти курс
+  // За замовчуванням вибрано всі групи, у назві яких можна підняти курс (випускні не вибираються)
   const chosen =
     selected ?? new Set(items.filter((g) => promoteGroupName(g.name) !== null).map((g) => g.id));
 
@@ -68,72 +75,69 @@ function GroupsStep({
     },
   });
 
-  if (candidates.length === 0) return <Alert severity="info">{w.sameYear}</Alert>;
+  if (candidates.length === 0) return <Note tone="info">{w.sameYear}</Note>;
 
   return (
-    <>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
-        {w.stepGroupsHint}
-      </Typography>
-      <TextField
-        select
-        size="small"
-        label={w.sourceYear}
-        value={sourceYearId}
-        onChange={(e) => {
-          setSourceYearId(e.target.value);
-          setSelected(null);
-        }}
-        sx={{ minWidth: 220, mb: 1 }}
-      >
-        {candidates.map((y) => (
-          <MenuItem key={y.id} value={y.id}>
-            {y.title}
-          </MenuItem>
-        ))}
-      </TextField>
-      {items.length === 0 && !groups.isPending && <Alert severity="info">{w.noGroups}</Alert>}
-      <List dense>
+    <div className="flex flex-col gap-12">
+      <p className="m-0 text-body-sm text-ink-muted">{w.stepGroupsHint}</p>
+      <Field label={w.sourceYear} className="max-w-[260px]">
+        {(c) => (
+          <Select
+            {...c}
+            value={sourceYearId}
+            onChange={(e) => {
+              setSourceYearId(e.target.value);
+              setSelected(null);
+            }}
+          >
+            {candidates.map((y) => (
+              <option key={y.id} value={y.id}>
+                {y.title}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {items.length === 0 && !groups.isPending ? <Note tone="info">{w.noGroups}</Note> : null}
+      <div className="flex flex-col gap-4">
         {items.map((g) => {
           const next = promoteGroupName(g.name);
           return (
-            <ListItem key={g.id} disablePadding>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={chosen.has(g.id)}
-                    disabled={next === null}
-                    onChange={(e) => {
-                      const copy = new Set(chosen);
-                      if (e.target.checked) copy.add(g.id);
-                      else copy.delete(g.id);
-                      setSelected(copy);
-                    }}
-                  />
-                }
-                label={`${g.name} → ${next?.name ?? '—'} (${g.studentCount})`}
-              />
-            </ListItem>
+            <Checkbox
+              key={g.id}
+              checked={chosen.has(g.id)}
+              disabled={next === null}
+              label={`${g.name} → ${next?.name ?? '—'} (${String(g.studentCount)})`}
+              onCheckedChange={(checked) => {
+                const copy = new Set(chosen);
+                if (checked === true) copy.add(g.id);
+                else copy.delete(g.id);
+                setSelected(copy);
+              }}
+            />
           );
         })}
-      </List>
-      <Button
-        variant="outlined"
-        disabled={chosen.size === 0 || promote.isPending}
-        onClick={() => {
-          promote.mutate();
-        }}
-      >
-        {w.promote}
-      </Button>
-      <ErrorAlert error={promote.error} />
-      {result && (
-        <Alert severity="success" sx={{ mt: 2 }}>
-          {w.promoted}: {result.promoted.length}
-          {result.skipped.length > 0 && ` · ${w.skipped}: ${result.skipped.length}`}
-        </Alert>
-      )}
-    </>
+      </div>
+      <div>
+        <Button
+          disabled={chosen.size === 0}
+          loading={promote.isPending}
+          onClick={() => {
+            promote.mutate();
+          }}
+        >
+          {w.promote}
+        </Button>
+      </div>
+      <ErrorText error={promote.error} />
+      {result ? (
+        <Note tone="success">
+          {`${w.promoted}: ${String(result.promoted.length)}${
+            result.skipped.length > 0 ? ` · ${w.skipped}: ${String(result.skipped.length)}` : ''
+          }`}
+        </Note>
+      ) : null}
+    </div>
   );
 }
 
@@ -166,30 +170,29 @@ function LoadsStep({
   });
 
   return (
-    <>
-      <Typography color="text.secondary" sx={{ mb: 2 }}>
-        {w.stepLoadsHint}
-      </Typography>
-      <TextField
-        select
-        size="small"
-        label={w.sourceSemester}
-        value={sourceId}
-        onChange={(e) => {
-          setSourceId(e.target.value);
-        }}
-        sx={{ minWidth: 260, mb: 2 }}
-      >
-        {sources.map((s) => (
-          <MenuItem key={s.id} value={s.id}>
-            {semesterLabel(s, years)}
-          </MenuItem>
-        ))}
-      </TextField>
+    <div className="flex flex-col gap-12">
+      <p className="m-0 text-body-sm text-ink-muted">{w.stepLoadsHint}</p>
+      <Field label={w.sourceSemester} className="max-w-[300px]">
+        {(c) => (
+          <Select
+            {...c}
+            value={sourceId}
+            onChange={(e) => {
+              setSourceId(e.target.value);
+            }}
+          >
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>
+                {semesterLabel(s, years)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
       <div>
         <Button
-          variant="outlined"
-          disabled={sourceId === '' || clone.isPending || result !== null}
+          disabled={sourceId === '' || result !== null}
+          loading={clone.isPending}
           onClick={() => {
             clone.mutate();
           }}
@@ -197,28 +200,28 @@ function LoadsStep({
           {w.clone}
         </Button>
       </div>
-      <ErrorAlert error={clone.error} />
-      {result && (
-        <Alert severity="success" sx={{ mt: 2 }}>
-          {w.copiedLoads}: {result.copiedLoads} · {w.copiedSlots}: {result.copiedSlots}
-        </Alert>
-      )}
-    </>
+      <ErrorText error={clone.error} />
+      {result ? (
+        <Note tone="success">
+          {`${w.copiedLoads}: ${String(result.copiedLoads)} · ${w.copiedSlots}: ${String(result.copiedSlots)}`}
+        </Note>
+      ) : null}
+    </div>
   );
 }
 
+/** Крок за кроком: чернетка семестру → переведення груп → копіювання навантаження. */
 export function NewSemesterWizard({
-  open,
   onClose,
   years,
   semesters,
 }: {
-  open: boolean;
   onClose: () => void;
   years: readonly AcademicYearDto[];
   semesters: readonly SemesterFullDto[];
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<SemesterFormValues>(() => emptySemesterValues(years));
   const [created, setCreated] = useState<SemesterFullDto | null>(null);
@@ -238,28 +241,44 @@ export function NewSemesterWizard({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>{w.title}</DialogTitle>
-      <DialogContent>
-        <Stepper activeStep={step} sx={{ mb: 3 }}>
-          {w.steps.map((label) => (
-            <Step key={label}>
-              <StepLabel>{label}</StepLabel>
-            </Step>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent wide title={w.title}>
+        <ol aria-label={w.title} className="m-0 flex list-none flex-wrap gap-8 p-0">
+          {w.steps.map((label, i) => (
+            <li
+              key={label}
+              aria-current={i === step ? 'step' : undefined}
+              className={cx(
+                'inline-flex items-center gap-4 rounded-pill px-12 py-4 text-body-sm',
+                i === step
+                  ? 'bg-accent font-semibold text-on-accent'
+                  : i < step
+                    ? 'bg-success-bg text-success-fg'
+                    : 'bg-surface-sunken text-ink-muted',
+              )}
+            >
+              {i < step ? <IconCheck size={14} aria-hidden /> : null}
+              {i + 1}. {label}
+            </li>
           ))}
-        </Stepper>
+        </ol>
 
-        {step === 0 && (
+        {step === 0 ? (
           <>
-            <Typography color="text.secondary">{w.stepDatesHint}</Typography>
+            <p className="m-0 text-body-sm text-ink-muted">{w.stepDatesHint}</p>
             <SemesterForm values={values} onChange={setValues} years={years} />
-            <ErrorAlert error={create.error} />
+            <ErrorText error={create.error} />
           </>
-        )}
-        {step === 1 && created && (
+        ) : null}
+        {step === 1 && created ? (
           <GroupsStep semester={created} years={years} onResult={setPromoted} result={promoted} />
-        )}
-        {step === 2 && created && (
+        ) : null}
+        {step === 2 && created ? (
           <LoadsStep
             semester={created}
             semesters={semesters}
@@ -267,67 +286,72 @@ export function NewSemesterWizard({
             result={cloned}
             onResult={setCloned}
           />
-        )}
-        {step === 3 && (
-          <>
-            <Alert severity="success" sx={{ mb: 2 }}>
-              {w.summary}
-            </Alert>
-            {cloned && (
-              <>
-                <Typography>
-                  {w.copiedLoads}: {cloned.copiedLoads}
-                </Typography>
-                <Typography>
-                  {w.copiedSlots}: {cloned.copiedSlots}
-                </Typography>
-                {cloned.skipped.length > 0 && (
-                  <Alert severity="warning" sx={{ mt: 2 }}>
-                    {w.skipped}: {cloned.skipped.length} (
-                    {[...new Set(cloned.skipped.map((s) => w.skipReason[s.reason]))].join(', ')})
-                  </Alert>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </DialogContent>
-      <DialogActions>
+        ) : null}
         {step === 3 ? (
-          <>
-            <Button component={Link} to="/admin/schedule-builder" onClick={onClose}>
-              {w.openBuilder}
-            </Button>
-            <Button variant="contained" onClick={onClose}>
-              {uk.common.done}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={onClose}>{uk.common.close}</Button>
-            {step === 0 ? (
+          <div className="flex flex-col gap-8">
+            <Note tone="success">{w.summary}</Note>
+            {cloned ? (
+              <>
+                <p className="m-0">
+                  {w.copiedLoads}: {cloned.copiedLoads}
+                </p>
+                <p className="m-0">
+                  {w.copiedSlots}: {cloned.copiedSlots}
+                </p>
+                {cloned.skipped.length > 0 ? (
+                  <Note tone="warning">
+                    {`${w.skipped}: ${String(cloned.skipped.length)} (${[
+                      ...new Set(cloned.skipped.map((s) => w.skipReason[s.reason])),
+                    ].join(', ')})`}
+                  </Note>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          {step === 3 ? (
+            <>
               <Button
-                variant="contained"
-                disabled={create.isPending}
                 onClick={() => {
-                  create.mutate();
+                  onClose();
+                  void navigate({ to: '/admin/schedule-builder' });
                 }}
               >
-                {create.isPending ? uk.common.saving : uk.common.next}
+                {w.openBuilder}
               </Button>
-            ) : (
-              <Button
-                variant="contained"
-                onClick={() => {
-                  setStep(step + 1);
-                }}
-              >
-                {uk.common.next}
+              <Button variant="primary" onClick={onClose}>
+                {uk.common.done}
               </Button>
-            )}
-          </>
-        )}
-      </DialogActions>
+            </>
+          ) : (
+            <>
+              <Button onClick={onClose}>{uk.common.close}</Button>
+              {step === 0 ? (
+                <Button
+                  variant="primary"
+                  loading={create.isPending}
+                  onClick={() => {
+                    create.mutate();
+                  }}
+                >
+                  {uk.common.next}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setStep(step + 1);
+                  }}
+                >
+                  {uk.common.next}
+                </Button>
+              )}
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 }

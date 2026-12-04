@@ -45,7 +45,7 @@ Node 22 (`.nvmrc`), `pnpm@12.9.1`. З кореня: `pnpm typecheck`, `pnpm lint
 | Шлях                        | Що там                                                                                                                                                                                                                                                               |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/api`                  | Fastify 5 + zod 4 + Prisma 6, Better Auth, pg-boss (у проді `JOBS_DRIVER=inline`). Модулі в `src/modules/*` (journal, attestations, sync, schedules, lessons, loads, semesters, requests, groups, documents, directory, calendar, users, programs, auth, me, health) |
-| `apps/web`                  | React 19 + Vite PWA, MUI 7, TanStack Router/Query/Table 8/Virtual, Dexie. `features/*`, `routes/*`, `offline/*` (outbox, sync), `shared/*` (sort, format, i18n `uk.ts`, ui)                                                                                          |
+| `apps/web`                  | React 19 + Vite PWA, Tailwind 3.4 + Radix (дизайн-система «Свіжа»), TanStack Router/Query/Table 8/Virtual, Dexie. `features/*`, `routes/*`, `offline/*` (outbox, sync), `shared/*` (sort, format, i18n `uk.ts`, ui)                                                  |
 | `packages/domain`           | **чисті функції без I/O** (генерація занять, конфлікти, навчальні дні, LWW, ризики, пропозиція модуля)                                                                                                                                                               |
 | `packages/shared`           | zod-схеми DTO (`src/dto/*`), спільні типи                                                                                                                                                                                                                            |
 | `prisma`                    | `schema.prisma`, міграції, `seed.ts` (демо, ідемпотентний), `import-real.ts`, `import-delta.ts`                                                                                                                                                                      |
@@ -69,7 +69,7 @@ Node 22 (`.nvmrc`), `pnpm@12.9.1`. З кореня: `pnpm typecheck`, `pnpm lint
 - **Атестації й періоди за курсом** (`course`, 0/null = усі курси); вибір атестації: `modules/attestations/pick.ts` (з фолбеком на курс 0). «Модуль 1» = результат 1-ї рубіжної (INTERIM; «є» → «зар.»); колонки до «Модуль» і він сам INTERIM, після нього DIRECTOR_TEST. Навчальні дні рахуються по курсах (ADR-030): сесія 2–3 курсів не блокує 1 курс.
 - **Потокові лекції** (ADR-029): спільний `streamId` на навантаженнях груп (КІт-31…34), окреме заняття на групу; конфлікти для потоку толеруються. Конструктор розкладу поки ставить слот потоку для кожної групи окремо.
 - **Інформатика 1 і 2 курсів це різні дисципліни** («Інформатика (1 курс)», «Інформатика (2 курс)»): окремі програми й теми.
-- Шкала: 1–2 курс 12-бальна, 3–4 курс 100-бальна; форма контролю: залік, крім графіки (екзамен). Відвідуваність: `PRESENT`/`ABSENT`; майбутні заняття в сітці сховані за замовчуванням (ADR-028).
+- Шкала: 1–2 курс 12-бальна, 3–4 курс 100-бальна; форма контролю: залік, крім графіки (екзамен). Відвідуваність (ADR-032): за замовчуванням ніхто не відмічений, після кінця пари невідмічені стають авто-«н» (`Attendance.auto`), статуси `PRESENT`/`ABSENT`/`EXCUSED`/`LATE`; майбутні заняття в сітці сховані за замовчуванням (ADR-028).
 - **Порядок списків за замовчуванням скрізь: курс → предмет → група**, спільний компаратор у `apps/web/src/shared/sort.ts`; курс віддається в DTO навантаження (`group.course`).
 - Семестр 2026/27: 1.09–23.12.2026; тиждень 31.08 = «верх» (TOP), 5–9.10 = «низ» (BOTTOM). Пари: 1=08:00–09:20, 2=09:35, 3=11:10, 4=12:50, 5=14:25, 6=16:00, 7=17:35, 8=19:00 (по 80 хв).
 
@@ -103,7 +103,6 @@ Node 22 (`.nvmrc`), `pnpm@12.9.1`. З кореня: `pnpm typecheck`, `pnpm lint
 - zod 4 `.partial()` зберігає `.default()` (ADR-010).
 - Строгий zod-розбір кешованих у Dexie даних ламає старі кеші після зміни схеми: нові поля додавати з м'якими значеннями за замовчуванням (`withDefaults`).
 - CSS-сітка журналу: `repeat(0, …)` недійсний і руйнує сітку: сегмент колонок оцінювання додавати лише при кількості > 0. Константи ширин у `GradebookGrid.tsx` (`CELL_W`, `ASSESS_W`, `NAME_W`…) використовуються й у прокрутці до виділеної клітинки: міняти разом.
-- Мобільний `BottomSheet` має `zIndex: modal+1`, інакше ховається під повноекранним Dialog.
 - Заняття, що вже проведені, редагуються лише через режим «Змінити відмітки й оцінки» (скасування лише 10 хв).
 - Дати в таблиці користувача бувають із помилкою в місяці (22.10 замість 22.09): імпорт зсуває/розпізнає їх; не створювати за ними нових занять.
 - У проді розклад і частину занять виправляли через API (draft→patch→publish) і окремі скрипти: id рядків там можуть не збігатись із детермінованими id імпортера, тому скрипти, що пишуть у прод, шукають за назвами й зв'язками.
@@ -144,7 +143,8 @@ Node 22 (`.nvmrc`), `pnpm@12.9.1`. З кореня: `pnpm typecheck`, `pnpm lint
 
 - Маршрути (`apps/web/src/routes`): `login`, `_app` (захищений layout) → `index` (Сьогодні), `schedule`, `gradebook` (+`$loadId`), `lessons/$lessonId`, `attestations` (+`$loadId`), `my-disciplines` (+`$loadId`), `hours`, `more`, `profile`; деканат `_app/admin/{directory,groups,loads,moderation,requests,schedule-builder,semesters}`; `design-system` (демонстрація токенів).
 - Дані: TanStack Query (`networkMode: 'always'`), HTTP-клієнт `api/http.ts` (`ApiError`), офлайн-шар `offline/` (Dexie `ge-offline`: заняття ±2 тижні, outbox, кеш `me`/довідників; `applyOp` застосовує операції локально; `lessonSource`/`gradebookSource` читають мережею з фолбеком на Dexie).
-- UI: MUI 7 із темою з токенів (ADR-022), спільні компоненти `shared/ui`, тексти в `shared/i18n/uk.ts`.
+- UI: нова дизайн-система «Свіжа» (ADR-031); старий UI на MUI видалено (зріз 0 плану `docs/superpowers/specs/2026-11-23-new-ui-rebuild-design.md`), екрани тимчасово `PagePlaceholder` і будуються зрізами. Тексти в `shared/i18n/uk.ts`.
+- **Дизайн-система «Свіжа» (ADR-031), повні правила в `docs/design-system.md` (читати перед будь-якою роботою над UI):** `apps/web/src/design-system/` (Tailwind 3.4 + Radix, preflight увімкнено, токени в `tokens.json` → `pnpm --filter @ge/web tokens` генерує `tokens.css`; Tailwind-відступи за пікселями: `p-8` = 8px). Нові екрани пишуться лише на ній. Тема: `app/themeStore.ts` (ключ `ge-theme`, атрибут `data-color-scheme`). Огляд: `/design-system` (dev).
 
 ### Домен `@ge/domain` (чисті функції, 100% покриття гілок)
 

@@ -1,19 +1,11 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { Button, Dialog, DialogContent, DialogFooter, Skeleton } from '../../design-system';
+import { cx } from '../../design-system/cx';
+import { IconAlertTriangle, IconCircleCheck, IconInfoCircle } from '../../design-system/icons';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
 import { publish } from './api';
 
@@ -53,80 +45,86 @@ export function PublishDialog({
   const blocked = (data?.conflicts.length ?? 0) > 0;
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{d.title}</DialogTitle>
-      <DialogContent>
-        {preview.isPending && <Typography>{uk.common.loading}</Typography>}
-        <ErrorAlert error={preview.error ?? run.error} />
-        {run.isSuccess && <Alert severity="success">{d.done}</Alert>}
-        {data && !run.isSuccess && (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent title={d.title}>
+        {preview.isPending ? <Skeleton className="h-[96px]" /> : null}
+        <ErrorText error={preview.error ?? run.error} />
+        {run.isSuccess ? (
+          <p
+            role="status"
+            className="m-0 rounded-md bg-success-bg p-12 font-semibold text-success-fg"
+          >
+            {d.done}
+          </p>
+        ) : null}
+        {data && !run.isSuccess ? (
           <>
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: '10px',
-                mb: 2,
+            <dl className="m-0 grid grid-cols-3 overflow-hidden rounded-lg border border-solid border-border">
+              {(
+                [
+                  [d.receive, data.teachers, d.teachersUnit],
+                  [d.create, data.create, d.lessonsUnit],
+                  [d.cancel, data.cancel, d.lessonsUnit],
+                ] as const
+              ).map(([label, value, unit], i) => (
+                <div
+                  key={label}
+                  className={cx('p-12', i > 0 && 'border-0 border-l border-solid border-border')}
+                >
+                  <dt className="text-caption font-semibold text-ink-muted">{label}</dt>
+                  <dd className="m-0 text-heading tabular-nums">{value}</dd>
+                  <dd className="m-0 text-body-sm text-ink-muted">{unit}</dd>
+                </div>
+              ))}
+            </dl>
+            <ul className="m-0 flex list-none flex-col gap-8 p-0 text-body-sm">
+              <li
+                className={cx(
+                  'flex items-center gap-8 font-semibold',
+                  blocked ? 'text-danger-fg' : 'text-success-fg',
+                )}
+              >
+                {blocked ? (
+                  <IconAlertTriangle size={16} aria-hidden />
+                ) : (
+                  <IconCircleCheck size={16} aria-hidden />
+                )}
+                {blocked ? `${d.blocked} (${String(data.conflicts.length)})` : d.noConflicts}
+              </li>
+              <li className="flex items-center gap-8 text-success-fg">
+                <IconCircleCheck size={16} aria-hidden />
+                {d.protectedLessons}
+              </li>
+              <li className="flex items-center gap-8 text-ink-muted">
+                <IconInfoCircle size={16} aria-hidden />
+                <span>
+                  {d.keep}: <b className="tabular-nums">{data.keep}</b>
+                </span>
+              </li>
+            </ul>
+          </>
+        ) : null}
+        <DialogFooter>
+          <Button onClick={onClose}>{run.isSuccess ? uk.common.done : uk.common.cancel}</Button>
+          {!run.isSuccess ? (
+            <Button
+              variant="primary"
+              disabled={!data || blocked}
+              loading={run.isPending}
+              onClick={() => {
+                run.mutate();
               }}
             >
-              {[
-                [d.receive, data.teachers, d.teachersUnit],
-                [d.create, data.create, d.lessonsUnit],
-                [d.cancel, data.cancel, d.lessonsUnit],
-              ].map(([label, value, unit], i) => (
-                <Box
-                  key={String(label)}
-                  sx={{ p: 1.75, borderLeft: i > 0 ? 1 : 0, borderColor: 'divider' }}
-                >
-                  <Typography variant="caption" sx={{ fontWeight: 600, color: 'ge.text3' }}>
-                    {label}
-                  </Typography>
-                  <Typography className="tnum" sx={{ fontSize: 24, fontWeight: 600 }}>
-                    {value}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {unit}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-            <Stack spacing={1.25} sx={{ fontSize: 13, color: 'text.secondary' }}>
-              <Box sx={{ display: 'flex', gap: 1.25, color: blocked ? 'error.main' : 'ge.ok' }}>
-                <span aria-hidden>{blocked ? '✕' : '✓'}</span>
-                <span>
-                  {blocked ? `${d.blocked} (${String(data.conflicts.length)})` : d.noConflicts}
-                </span>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 1.25, color: 'ge.ok' }}>
-                <span aria-hidden>✓</span>
-                <span>{d.protectedLessons}</span>
-              </Box>
-              <Box sx={{ display: 'flex', gap: 1.25 }}>
-                <span aria-hidden>ⓘ</span>
-                <span>
-                  {d.keep}: <b className="tnum">{data.keep}</b>
-                </span>
-              </Box>
-            </Stack>
-          </>
-        )}
+              {d.confirm}
+            </Button>
+          ) : null}
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{run.isSuccess ? uk.common.done : uk.common.cancel}</Button>
-        {!run.isSuccess && (
-          <Button
-            variant="contained"
-            disabled={!data || blocked || run.isPending}
-            onClick={() => {
-              run.mutate();
-            }}
-          >
-            {d.confirm}
-          </Button>
-        )}
-      </DialogActions>
     </Dialog>
   );
 }

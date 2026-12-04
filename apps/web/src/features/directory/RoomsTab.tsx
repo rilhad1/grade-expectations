@@ -1,27 +1,27 @@
 import type { RoomDto } from '@ge/shared';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { q } from '../../api/queries';
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  EmptyState,
+  Field,
+  Input,
+  Skeleton,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+} from '../../design-system';
+import { IconBuilding, IconPencil, IconPlus, IconTrash } from '../../design-system/icons';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
 import { deleteRoom, saveRoom } from './api';
 
@@ -47,48 +47,72 @@ function RoomDialog({ room, onClose }: { room?: RoomDto; onClose: () => void }) 
   });
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{room ? r.edit : r.add}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <TextField
-            autoFocus
-            label={r.name}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-          />
-          <TextField
-            label={r.capacity}
-            type="number"
-            value={capacity}
-            onChange={(e) => {
-              setCapacity(e.target.value);
-            }}
-          />
-          <TextField
-            label={r.kind}
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-            }}
-          />
-        </Stack>
-        <ErrorAlert error={save.error} />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{uk.common.cancel}</Button>
-        <Button
-          variant="contained"
-          disabled={name.trim() === '' || save.isPending}
-          onClick={() => {
-            save.mutate();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent title={room ? r.edit : r.add}>
+        <form
+          className="flex flex-col gap-16"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim() !== '') save.mutate();
           }}
         >
-          {uk.common.save}
-        </Button>
-      </DialogActions>
+          <Field label={r.name}>
+            {(c) => (
+              <Input
+                {...c}
+                autoFocus
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label={r.capacity}>
+            {(c) => (
+              <Input
+                {...c}
+                type="number"
+                min={0}
+                value={capacity}
+                onChange={(e) => {
+                  setCapacity(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label={r.kind}>
+            {(c) => (
+              <Input
+                {...c}
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <ErrorText error={save.error} />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button">{uk.common.cancel}</Button>
+            </DialogClose>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={name.trim() === ''}
+              loading={save.isPending}
+            >
+              {uk.common.save}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }
@@ -97,6 +121,7 @@ export function RoomsTab() {
   const queryClient = useQueryClient();
   const query = useQuery(q.rooms());
   const [dialog, setDialog] = useState<'add' | RoomDto | null>(null);
+  const [removing, setRemoving] = useState<RoomDto | null>(null);
   const remove = useMutation({
     mutationFn: deleteRoom,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rooms'] }),
@@ -104,64 +129,75 @@ export function RoomsTab() {
   const rows = query.data ?? [];
 
   return (
-    <>
-      <Box sx={{ mb: 2 }}>
+    <div className="flex flex-col gap-16">
+      <div>
         <Button
-          variant="contained"
+          variant="primary"
+          icon={IconPlus}
           onClick={() => {
             setDialog('add');
           }}
         >
           {r.add}
         </Button>
-      </Box>
-      <ErrorAlert error={remove.error ?? query.error} />
-      {query.isSuccess && rows.length === 0 && <Alert severity="info">{r.empty}</Alert>}
-      {rows.length > 0 && (
-        <Paper variant="outlined">
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{r.name}</TableCell>
-                <TableCell align="right">{r.capacity}</TableCell>
-                <TableCell>{r.kind}</TableCell>
-                <TableCell align="right">{uk.common.actions}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
+      </div>
+      <ErrorText error={remove.error ?? query.error} />
+      {query.isPending ? (
+        <Skeleton className="h-[160px]" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={IconBuilding} title={r.empty} />
+      ) : (
+        <TableWrap>
+          <Table>
+            <thead>
+              <tr>
+                <Th className="text-left">{r.name}</Th>
+                <Th>{r.capacity}</Th>
+                <Th className="text-left">{r.kind}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
               {rows.map((x) => (
-                <TableRow key={x.id} hover>
-                  <TableCell>{x.name}</TableCell>
-                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {x.capacity ?? uk.common.none}
-                  </TableCell>
-                  <TableCell>{x.kind ?? uk.common.none}</TableCell>
-                  <TableCell align="right">
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        setDialog(x);
-                      }}
-                    >
-                      {uk.common.edit}
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      onClick={() => {
-                        if (window.confirm(r.deleteConfirm)) remove.mutate(x.id);
-                      }}
-                    >
-                      {uk.common.delete}
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                <tr key={x.id}>
+                  <Td className="text-left">{x.name}</Td>
+                  <Td>{x.capacity ?? uk.common.none}</Td>
+                  <Td className="text-left">{x.kind ?? uk.common.none}</Td>
+                  <Td stickyEnd>
+                    <span className="flex justify-end gap-4">
+                      <Button
+                        size="dense"
+                        variant="ghost"
+                        icon={IconPencil}
+                        aria-label={`${uk.common.edit}: ${x.name}`}
+                        onClick={() => {
+                          setDialog(x);
+                        }}
+                      >
+                        <span className="max-sm:sr-only">{uk.common.edit}</span>
+                      </Button>
+                      <Button
+                        size="dense"
+                        variant="ghost"
+                        icon={IconTrash}
+                        aria-label={`${uk.common.delete}: ${x.name}`}
+                        onClick={() => {
+                          setRemoving(x);
+                        }}
+                      >
+                        <span className="max-sm:sr-only">{uk.common.delete}</span>
+                      </Button>
+                    </span>
+                  </Td>
+                </tr>
               ))}
-            </TableBody>
+            </tbody>
           </Table>
-        </Paper>
+        </TableWrap>
       )}
-      {dialog !== null && (
+      {dialog !== null ? (
         <RoomDialog
           key={dialog === 'add' ? 'add' : dialog.id}
           {...(dialog === 'add' ? {} : { room: dialog })}
@@ -169,7 +205,20 @@ export function RoomsTab() {
             setDialog(null);
           }}
         />
-      )}
-    </>
+      ) : null}
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+        title={r.deleteConfirm}
+        description={removing?.name ?? ''}
+        confirmLabel={uk.common.delete}
+        destructive
+        onConfirm={() => {
+          if (removing) remove.mutate(removing.id);
+        }}
+      />
+    </div>
   );
 }

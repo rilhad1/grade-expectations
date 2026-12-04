@@ -1,31 +1,20 @@
 import type { TopicPlanDto } from '@ge/shared';
-import ArrowDownward from '@mui/icons-material/ArrowDownward';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import DeleteIcon from '@mui/icons-material/DeleteOutline';
-import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { fetchTopics, saveTopics } from '../../api/teaching';
+import { Button, EmptyState, Input, Progress, Skeleton } from '../../design-system';
+import { cx } from '../../design-system/cx';
+import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
-import { ProgressBar } from '../../shared/ui/Stat';
 
 import { moveItem, planBalance } from './rulesModel';
 
 const d = uk.disciplines;
-const ROW = {
-  display: 'grid',
-  gridTemplateColumns: {
-    xs: '28px minmax(0,1fr) 72px 104px',
-    sm: '32px minmax(0,1fr) 56px 88px 112px',
-  },
-  gap: 1,
-  alignItems: 'center',
-  px: 1.5,
-  py: 0.75,
-} as const;
 type Row = { key: string; id?: string; title: string; hours: string };
+
+const toRows = (plan: TopicPlanDto): Row[] =>
+  plan.topics.map((t) => ({ key: t.id, id: t.id, title: t.title, hours: String(t.hours) }));
 
 function Editor({
   loadId,
@@ -37,13 +26,14 @@ function Editor({
   plan: TopicPlanDto;
 }) {
   const queryClient = useQueryClient();
-  const [rows, setRows] = useState<Row[]>(() =>
-    plan.topics.map((t) => ({ key: t.id, id: t.id, title: t.title, hours: String(t.hours) })),
-  );
+  const [rows, setRows] = useState<Row[]>(() => toRows(plan));
   const [saved, setSaved] = useState(false);
-  const update = (key: string, patch: Partial<Row>) => {
+  const edit = (next: Row[]) => {
     setSaved(false);
-    setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    setRows(next);
+  };
+  const update = (key: string, patch: Partial<Row>) => {
+    edit(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   };
 
   const parsed = rows.map((r) => ({ ...r, hoursN: Number(r.hours) }));
@@ -62,9 +52,7 @@ function Editor({
         parsed.map((r) => ({ ...(r.id && { id: r.id }), title: r.title.trim(), hours: r.hoursN })),
       ),
     onSuccess: async (data) => {
-      setRows(
-        data.topics.map((t) => ({ key: t.id, id: t.id, title: t.title, hours: String(t.hours) })),
-      );
+      setRows(toRows(data));
       setSaved(true);
       await queryClient.invalidateQueries({ queryKey: ['topics', loadId] });
       await queryClient.invalidateQueries({ queryKey: ['gradebook'] });
@@ -72,157 +60,124 @@ function Editor({
   });
 
   return (
-    <>
-      {rows.length === 0 && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {d.noTopics}
-        </Alert>
-      )}
-      <Box
-        sx={{
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: '8px',
-          overflow: 'hidden',
-          mb: 2,
-        }}
-      >
-        <Box
-          sx={{
-            ...ROW,
-            bgcolor: 'ge.surface2',
-            minHeight: 36,
-            color: 'ge.text3',
-            fontSize: 12,
-            fontWeight: 600,
-          }}
-        >
-          <span>№</span>
-          <span>{d.topicTitle}</span>
-          <Box component="span" sx={{ display: { xs: 'none', sm: 'block' } }}>
-            {d.topicKind}
-          </Box>
-          <span>{d.topicHours}</span>
-          <span />
-        </Box>
-        {rows.map((r, i) => (
-          <Box key={r.key} sx={{ ...ROW, borderTop: 1, borderColor: 'divider' }}>
-            <Typography
-              sx={{ fontVariantNumeric: 'tabular-nums', fontSize: 13 }}
-              color="text.secondary"
+    <div className="flex flex-col gap-16">
+      {rows.length === 0 ? <p className="m-0 text-body-sm text-ink-muted">{d.noTopics}</p> : null}
+      {rows.length > 0 ? (
+        <ol className="m-0 flex list-none flex-col overflow-hidden rounded-md border border-border p-0">
+          {rows.map((r, i) => (
+            <li
+              key={r.key}
+              className={cx(
+                'flex flex-wrap items-center gap-8 px-12 py-8',
+                i > 0 && 'border-0 border-t border-solid border-border',
+              )}
             >
-              {i + 1}
-            </Typography>
-            <TextField
-              size="small"
-              fullWidth
-              hiddenLabel
-              placeholder={d.topicTitle}
-              value={r.title}
-              onChange={(e) => {
-                update(r.key, { title: e.target.value });
-              }}
-              slotProps={{ htmlInput: { 'aria-label': d.topicTitle } }}
-            />
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ display: { xs: 'none', sm: 'block' } }}
-            >
-              {uk.loads.kindsShort[plan.loadKind]}
-            </Typography>
-            <TextField
-              size="small"
-              type="number"
-              hiddenLabel
-              value={r.hours}
-              onChange={(e) => {
-                update(r.key, { hours: e.target.value });
-              }}
-              slotProps={{ htmlInput: { min: 1, 'aria-label': d.topicHours } }}
-            />
-            <Stack direction="row">
-              <IconButton
-                size="small"
-                aria-label={d.moveUp}
-                disabled={i === 0}
-                onClick={() => {
-                  setSaved(false);
-                  setRows(moveItem(rows, i, -1));
+              <span className="w-[28px] text-body-sm text-ink-muted">{i + 1}</span>
+              <Input
+                aria-label={`${d.topicTitle} ${String(i + 1)}`}
+                placeholder={d.topicTitle}
+                value={r.title}
+                className="min-w-[200px] flex-1"
+                onChange={(e) => {
+                  update(r.key, { title: e.target.value });
                 }}
-              >
-                <ArrowUpward fontSize="small" />
-              </IconButton>
-              <IconButton
-                size="small"
-                aria-label={d.moveDown}
-                disabled={i === rows.length - 1}
-                onClick={() => {
-                  setSaved(false);
-                  setRows(moveItem(rows, i, 1));
+              />
+              <span className="hidden text-body-sm text-ink-muted sm:inline">
+                {uk.loads.kindsShort[plan.loadKind]}
+              </span>
+              <Input
+                type="number"
+                min={1}
+                aria-label={`${d.topicHours} ${String(i + 1)}`}
+                value={r.hours}
+                className="!w-[72px] text-center"
+                onChange={(e) => {
+                  update(r.key, { hours: e.target.value });
                 }}
-              >
-                <ArrowDownward fontSize="small" />
-              </IconButton>
-              <IconButton
-                size="small"
-                aria-label={d.removeTopic}
-                onClick={() => {
-                  setSaved(false);
-                  setRows(rows.filter((x) => x.key !== r.key));
-                }}
-              >
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-          </Box>
-        ))}
-      </Box>
-      {plannedHours > 0 && (
-        <Box sx={{ mb: 2 }}>
-          <ProgressBar
-            value={balance.total / plannedHours}
-            color={balance.diff === 0 ? undefined : 'var(--mui-palette-ge-warnDot)'}
-            label={d.totalHours}
-          />
-        </Box>
-      )}
-      <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+              />
+              <span className="flex gap-4">
+                <Button
+                  iconOnly
+                  size="dense"
+                  variant="ghost"
+                  icon={IconArrowUp}
+                  aria-label={`${d.moveUp}: ${String(i + 1)}`}
+                  disabled={i === 0}
+                  onClick={() => {
+                    edit(moveItem(rows, i, -1));
+                  }}
+                />
+                <Button
+                  iconOnly
+                  size="dense"
+                  variant="ghost"
+                  icon={IconArrowDown}
+                  aria-label={`${d.moveDown}: ${String(i + 1)}`}
+                  disabled={i === rows.length - 1}
+                  onClick={() => {
+                    edit(moveItem(rows, i, 1));
+                  }}
+                />
+                <Button
+                  iconOnly
+                  size="dense"
+                  variant="ghost"
+                  icon={IconTrash}
+                  aria-label={`${d.removeTopic}: ${String(i + 1)}`}
+                  onClick={() => {
+                    edit(rows.filter((x) => x.key !== r.key));
+                  }}
+                />
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {plannedHours > 0 ? (
+        <Progress value={(balance.total / plannedHours) * 100} label={d.totalHours} />
+      ) : null}
+      <div className="flex flex-wrap items-center gap-16">
         <Button
+          icon={IconPlus}
           onClick={() => {
-            setSaved(false);
-            setRows([...rows, { key: crypto.randomUUID(), title: '', hours: '2' }]);
+            edit([...rows, { key: crypto.randomUUID(), title: '', hours: '2' }]);
           }}
         >
           {d.addTopic}
         </Button>
-        <Typography
-          variant="body2"
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
-          color={balance.diff === 0 ? 'text.secondary' : 'warning.main'}
+        <span
+          className={cx(
+            'text-body-sm',
+            balance.diff === 0 ? 'text-ink-muted' : 'font-semibold text-warning-fg',
+          )}
         >
           {d.totalHours} {balance.total} {uk.today.hoursUnit}, {d.planned} {plannedHours}
-          {balance.diff > 0 && ` — +${balance.diff} ${d.planDiffMore}`}
-          {balance.diff < 0 && rows.length > 0 && ` — ${-balance.diff} ${d.planDiffLess}`}
-        </Typography>
+          {balance.diff > 0 && ` — +${String(balance.diff)} ${d.planDiffMore}`}
+          {balance.diff < 0 && rows.length > 0 && ` — ${String(-balance.diff)} ${d.planDiffLess}`}
+        </span>
+        <span className="flex-1" />
         <Button
-          variant="contained"
-          disabled={!valid || save.isPending}
+          variant="primary"
+          disabled={!valid}
+          loading={save.isPending}
           onClick={() => {
             save.mutate();
           }}
-          sx={{ ml: 'auto' }}
         >
           {d.savePlan}
         </Button>
-      </Stack>
-      <ErrorAlert error={save.error} />
-      {saved && (
-        <Alert severity="success" sx={{ mt: 2 }}>
+      </div>
+      {save.error ? (
+        <p role="alert" className="m-0 text-body-sm font-semibold text-danger-fg">
+          {save.error.message}
+        </p>
+      ) : null}
+      {saved ? (
+        <p role="status" className="m-0 text-body-sm font-semibold text-success-fg">
           {d.planSaved}
-        </Alert>
-      )}
-    </>
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -234,7 +189,11 @@ export function TopicPlanEditor({
   plannedHours: number;
 }) {
   const plan = useQuery({ queryKey: ['topics', loadId], queryFn: () => fetchTopics(loadId) });
-  if (!plan.data) return <ErrorAlert error={plan.error} />;
+  if (plan.isPending) return <Skeleton className="h-[160px]" />;
+  if (!plan.data)
+    return (
+      <EmptyState tone="error" title={uk.common.loadError} description="Перевірте з’єднання." />
+    );
   return (
     <Editor
       key={plan.data.programId ?? 'new'}

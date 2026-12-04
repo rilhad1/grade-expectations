@@ -1,146 +1,71 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-} from '@mui/material';
 import { useState } from 'react';
 
+import { Button, ConfirmDialog, SyncStatus } from '../design-system';
+import type { SyncState } from '../design-system';
 import { runSync } from '../offline/sync';
 import { dismissNotices, useSyncStore } from '../offline/syncStore';
 import { uk } from '../shared/i18n/uk';
 
-const t = uk.sync;
-
-type Kind = 'ok' | 'syncing' | 'offline' | 'error';
-
-const hhmm = (iso: string | null): string | null =>
-  iso === null
-    ? null
-    : new Intl.DateTimeFormat('uk-UA', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-        timeZone: 'Europe/Kyiv',
-      }).format(new Date(iso));
-
-const STYLE: Record<Kind, { color: string; bg: string; dot: string }> = {
-  ok: { color: 'text.secondary', bg: 'transparent', dot: 'ge.ok' },
-  syncing: { color: 'primary.main', bg: 'ge.accentSoft', dot: 'primary.main' },
-  offline: { color: 'ge.warn', bg: 'ge.warnBg', dot: 'ge.warnDot' },
-  error: { color: 'ge.errFg', bg: 'ge.errBg', dot: 'ge.err' },
-};
-
-/** Стан синхронізації в шапці: синхронізовано, синхронізація, офлайн, помилка + сповіщення. */
-export function SyncIndicator() {
-  const { online, syncing, pending, problem, notices, lastSyncAt } = useSyncStore();
+/** Стан синхронізації для шапки: офлайн / помилка / черга / синхронізовано, плюс сповіщення сервера. */
+export function SyncIndicator({ compact = false }: { compact?: boolean }) {
+  const { online, syncing, pending, problem, notices } = useSyncStore();
   const [open, setOpen] = useState(false);
 
-  const kind: Kind = !online
+  const state: SyncState = !online
     ? 'offline'
     : problem !== null
-      ? 'error'
-      : syncing || pending > 0
+      ? 'conflict'
+      : syncing
         ? 'syncing'
-        : 'ok';
-  const label = {
-    ok: t.synced(hhmm(lastSyncAt)),
-    syncing: t.syncing(pending),
-    offline: t.offline(pending),
-    error: problem === 'auth' ? t.authProblem : problem === 'server' ? t.serverProblem : t.error,
-  }[kind];
-  const s = STYLE[kind];
+        : pending > 0
+          ? 'pending'
+          : 'synced';
+  const count =
+    state === 'pending' ? pending : state === 'conflict' ? notices.length || 1 : undefined;
+  const retry = online && state !== 'synced' && state !== 'syncing';
 
   return (
     <>
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Box
-          role="status"
-          className="tnum"
-          onClick={
-            online && kind !== 'ok'
-              ? () => {
-                  void runSync();
-                }
-              : undefined
-          }
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            height: 28,
-            px: 1.25,
-            borderRadius: '14px',
-            fontSize: 13,
-            fontWeight: 500,
-            whiteSpace: 'nowrap',
-            color: s.color,
-            bgcolor: s.bg,
-            cursor: online && kind !== 'ok' ? 'pointer' : 'default',
+      <div className="flex items-center gap-8">
+        <button
+          type="button"
+          disabled={!retry}
+          onClick={() => {
+            void runSync();
           }}
+          className="cursor-pointer rounded-pill border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-default"
+          title={
+            problem === 'auth'
+              ? uk.sync.authProblem
+              : problem === 'server'
+                ? uk.sync.serverProblem
+                : undefined
+          }
         >
-          <Box
-            component="span"
-            aria-hidden
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              flexShrink: 0,
-              bgcolor: s.dot,
-              ...(kind === 'syncing' && {
-                boxShadow:
-                  '0 0 0 3px color-mix(in srgb, var(--mui-palette-primary-main) 18%, transparent)',
-              }),
-            }}
-          />
-          <span>{label}</span>
-        </Box>
-        {notices.length > 0 && (
-          <Chip
-            size="small"
-            color="error"
-            label={t.notices(notices.length)}
+          <SyncStatus state={state} {...(count !== undefined ? { count } : {})} compact={compact} />
+        </button>
+        {notices.length > 0 ? (
+          <Button
+            size="dense"
             onClick={() => {
               setOpen(true);
             }}
-          />
-        )}
-      </Stack>
-      <Dialog
-        open={open}
-        onClose={() => {
-          setOpen(false);
-        }}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>{t.noticesTitle}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1}>
-            {notices.map((n) => (
-              <Alert key={n.id} severity={n.kind === 'rejected' ? 'error' : 'warning'}>
-                {n.message}
-              </Alert>
-            ))}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={() => {
-              void dismissNotices();
-              setOpen(false);
-            }}
           >
-            {t.dismiss}
+            {uk.sync.notices(notices.length)}
           </Button>
-        </DialogActions>
-      </Dialog>
+        ) : null}
+      </div>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={uk.sync.noticesTitle}
+        description={notices.map((n) => n.message).join('\n')}
+        confirmLabel={uk.sync.dismiss}
+        cancelLabel={uk.common.close}
+        onConfirm={() => {
+          void dismissNotices();
+        }}
+      />
     </>
   );
 }

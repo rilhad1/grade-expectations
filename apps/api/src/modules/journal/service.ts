@@ -17,6 +17,8 @@ import { definedOnly, isoOf, newId } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
 import { semesterScope } from '../semesters/repo.js';
 
+import { AUTO_EDITED_AT, sweepAutoAbsent } from './autoAbsent.js';
+
 const UNDO_MINUTES = 10;
 
 const lessonInclude = {
@@ -102,12 +104,20 @@ const gradeEntry = (g: {
 
 export async function getLessonDetail(ctx: AuthContext, id: string): Promise<LessonDetailDto> {
   const lesson = await findLesson(ctx, id);
+  await sweepAutoAbsent(ctx, {
+    groupId: lesson.load.groupId,
+    subgroupId: lesson.load.subgroupId,
+    lessons: [lesson],
+    semesterClosed:
+      (await ctx.db.semester.findFirst({ where: { id: lesson.load.semesterId } }))?.status ===
+      'CLOSED',
+  });
   const [roster, attendance, grades] = await Promise.all([
     rosterEnrollments(ctx, lesson),
     ctx.db.attendance.findMany({ where: { lessonId: id, deletedAt: null } }),
     ctx.db.grade.findMany({ where: { lessonId: id, deletedAt: null }, orderBy: { id: 'asc' } }),
   ]);
-  const marks = new Map(attendance.map((a) => [a.enrollmentId, a.status]));
+  const marks = new Map(attendance.map((a) => [a.enrollmentId, a]));
 
   // Потік лекцій: та сама пара в інших групах (одна пара для викладача)
   const streamRows =
@@ -170,8 +180,9 @@ export async function getLessonDetail(ctx: AuthContext, id: string): Promise<Les
       lastName: e.student.lastName,
       firstName: e.student.firstName,
       middleName: e.student.middleName,
-      attendance: marks.get(e.id) ?? 'PRESENT',
+      attendance: marks.get(e.id)?.status ?? null,
       marked: marks.has(e.id),
+      auto: marks.get(e.id)?.auto ?? false,
       grades: grades.filter((g) => g.enrollmentId === e.id).map(gradeEntry),
     })),
   };
@@ -210,7 +221,7 @@ export async function updateLesson(
   return getLessonDetail(ctx, id);
 }
 
-/** «Завершити пару»: статус HELD, непозначені студенти фіксуються як присутні. */
+/** «Завершити пару»: статус HELD, невідмічені студенти фіксуються як «н» (auto, ADR-032). */
 export async function finishLesson(ctx: AuthContext, id: string): Promise<LessonDetailDto> {
   const lesson = await findLesson(ctx, id);
   assertWritable(lesson);
@@ -233,9 +244,10 @@ export async function finishLesson(ctx: AuthContext, id: string): Promise<Lesson
         .map((e) => ({
           lessonId: id,
           enrollmentId: e.id,
-          status: 'PRESENT' as const,
+          status: 'ABSENT' as const,
+          auto: true,
           // Найстаріший можливий час: явна відмітка з будь-якого пристрою завжди переважить автозаповнення (LWW)
-          editedAt: new Date(0),
+          editedAt: AUTO_EDITED_AT,
         })),
     });
     await tx.lesson.update({ where: { id }, data: { status: 'HELD', version: { increment: 1 } } });
@@ -294,17 +306,19 @@ export async function markAttendance(
     const current = new Map(existing.map((a) => [a.enrollmentId, a]));
     for (const mark of input.marks) {
       const before = current.get(mark.enrollmentId);
-      if (before?.status === mark.status && before.deletedAt === null) continue;
+      if (before?.status === mark.status && before.deletedAt === null && !before.auto) continue;
       await tx.attendance.upsert({
         where: { lessonId_enrollmentId: { lessonId: id, enrollmentId: mark.enrollmentId } },
         create: {
           lessonId: id,
           enrollmentId: mark.enrollmentId,
           status: mark.status,
+          auto: false,
           editedAt: new Date(),
         },
         update: {
           status: mark.status,
+          auto: false,
           editedAt: new Date(),
           deletedAt: null,
           version: { increment: 1 },

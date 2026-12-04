@@ -1,92 +1,78 @@
 import type { RosterEntry } from '@ge/shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { uk } from '../../shared/i18n/uk';
-
-import { RosterRow } from './RosterRow';
+import { RosterRow, rosterState } from './RosterRow';
 
 const entry = (over: Partial<RosterEntry> = {}): RosterEntry => ({
   enrollmentId: 'e1',
   studentId: 's1',
-  lastName: 'Коваленко',
-  firstName: 'Анна',
+  lastName: 'Бондар',
+  firstName: 'Юрій',
   middleName: null,
-  attendance: 'PRESENT',
+  attendance: null,
   marked: false,
+  auto: false,
   grades: [],
   ...over,
 });
 
-const setup = (over: Partial<RosterEntry> = {}) => {
-  const onAttendance = vi.fn();
-  const onAddGrade = vi.fn();
-  const onQuickGrade = vi.fn();
-  const onEditGrade = vi.fn();
-  render(
-    <RosterRow
-      index={1}
-      entry={entry(over)}
-      scale="TWELVE"
-      onAttendance={onAttendance}
-      onAddGrade={onAddGrade}
-      onQuickGrade={onQuickGrade}
-      onEditGrade={onEditGrade}
-    />,
-  );
-  return { onAttendance, onAddGrade, onQuickGrade, onEditGrade, row: screen.getByTestId('row-e1') };
-};
+describe('rosterState', () => {
+  it('без відмітки — «не відмічено», авто-«н» окремо, ручні статуси як є', () => {
+    expect(rosterState(entry())).toBe('unmarked');
+    expect(rosterState(entry({ attendance: 'ABSENT', auto: true, marked: true }))).toBe('auto');
+    expect(rosterState(entry({ attendance: 'ABSENT', marked: true }))).toBe('absent');
+    expect(rosterState(entry({ attendance: 'LATE', marked: true }))).toBe('late');
+  });
+});
 
 describe('RosterRow', () => {
-  it('«н» і «Був» — явний перемикач', () => {
-    const a = setup();
-    expect(screen.getByTestId('present-e1')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('absent-e1'));
-    expect(a.onAttendance).toHaveBeenCalledWith('ABSENT');
+  const setup = (e: RosterEntry, scale: 'TWELVE' | 'HUNDRED' | 'PASS_FAIL' = 'TWELVE') => {
+    const onAttendance = vi.fn();
+    const onQuickGrade = vi.fn();
+    const onOpenGrade = vi.fn();
+    render(
+      <ul>
+        <RosterRow
+          index={1}
+          entry={e}
+          scale={scale}
+          disabled={false}
+          onAttendance={onAttendance}
+          onQuickGrade={onQuickGrade}
+          onOpenGrade={onOpenGrade}
+        />
+      </ul>,
+    );
+    return { onAttendance, onQuickGrade, onOpenGrade };
+  };
+
+  it('невідмічений студент має бейдж, жодна кнопка відмітки не натиснута', () => {
+    setup(entry());
+    expect(screen.getByText('не відмічено')).toBeInTheDocument();
+    for (const name of ['був', 'не був', 'не був за поважною причиною', 'запізнився'])
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('із «н» кнопка «Був» повертає присутнього', () => {
-    const a = setup({ attendance: 'ABSENT' });
-    expect(screen.getByTestId('absent-e1')).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByTestId('present-e1'));
-    expect(a.onAttendance).toHaveBeenCalledWith('PRESENT');
+  it('тап по кнопці викликає відмітку; авто-«н» показується натиснутим «н»', async () => {
+    const { onAttendance } = setup(entry({ attendance: 'ABSENT', auto: true, marked: true }));
+    expect(screen.getByRole('button', { name: 'не був' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'був' }));
+    expect(onAttendance).toHaveBeenCalledWith('PRESENT');
   });
 
-  it('статус показується літерою, а не лише кольором', () => {
-    setup({ attendance: 'EXCUSED' });
-    expect(screen.getByText(uk.lesson.attendanceShort.EXCUSED)).toBeInTheDocument();
-    expect(screen.getByTestId('present-e1')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('absent-e1')).toHaveAttribute('aria-checked', 'false');
+  it('швидка оцінка: Enter зберігає значення в межах шкали, поза шкалою ігнорується', async () => {
+    const { onQuickGrade } = setup(entry({ attendance: 'PRESENT', marked: true }));
+    const field = screen.getByLabelText(/Поле оцінки/);
+    await userEvent.type(field, '13{Enter}');
+    expect(onQuickGrade).not.toHaveBeenCalled();
+    await userEvent.type(field, '9{Enter}');
+    expect(onQuickGrade).toHaveBeenCalledWith(9);
   });
 
-  it('тап по прізвищу відкриває меню відміток (нп, з)', () => {
-    const a = setup();
-    fireEvent.click(a.row);
-    expect(a.onAttendance).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('menuitem', { name: `нп ${uk.lesson.attendance.EXCUSED}` }));
-    expect(a.onAttendance).toHaveBeenCalledWith('EXCUSED');
-  });
-
-  it('оцінки показуються чіпами; тап по чіпу редагує, «+» відкриває шторку', () => {
-    const grade = { id: 'g1', kind: 'ORAL' as const, value: 11, comment: null, version: 0 };
-    const a = setup({ grades: [grade] });
-    fireEvent.click(screen.getByText('11'));
-    expect(a.onEditGrade).toHaveBeenCalledWith(grade);
-    fireEvent.click(screen.getByRole('button', { name: uk.lesson.addGradeFor('Коваленко Анна') }));
-    expect(a.onAddGrade).toHaveBeenCalledOnce();
-  });
-
-  it('поле оцінки: Enter зберігає, нецифри відкидаються, поза шкалою не зберігається', () => {
-    const a = setup();
-    const input = screen.getByRole('textbox', { name: uk.lesson.gradeInputFor('Коваленко Анна') });
-    fireEvent.change(input, { target: { value: '1a3' } });
-    expect(input).toHaveValue('13');
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(a.onQuickGrade).not.toHaveBeenCalled();
-
-    fireEvent.change(input, { target: { value: '9' } });
-    fireEvent.blur(input);
-    expect(a.onQuickGrade).toHaveBeenCalledWith(9);
-    expect(input).toHaveValue('');
+  it('для «зараховано» поля оцінки немає', () => {
+    setup(entry(), 'PASS_FAIL');
+    expect(screen.queryByLabelText(/Поле оцінки/)).toBeNull();
   });
 });

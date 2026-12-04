@@ -1,19 +1,10 @@
 import type { LoadDto, RoomDto, SlotDto } from '@ge/shared';
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  MenuItem,
-  Stack,
-  TextField,
-} from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { Button, Dialog, DialogContent, DialogFooter, Field, Select } from '../../design-system';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
 import { deleteSlot, updateSlot } from './api';
 import { loadCaption, type SlotParityValue } from './model';
@@ -62,105 +53,118 @@ export function SlotDialog({
   const remove = useMutation({ mutationFn: () => deleteSlot(slot.id), onSuccess: done });
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>
-        {load ? `${loadCaption(load)} · ${uk.loads.kindsShort[load.kind]}` : t.title}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              select
-              label={t.day}
-              value={weekday}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        title={load ? `${loadCaption(load)} · ${uk.loads.kindsShort[load.kind]}` : t.title}
+      >
+        <div className="flex gap-12">
+          <Field label={t.day} className="flex-1">
+            {(c) => (
+              <Select
+                {...c}
+                value={weekday}
+                disabled={readOnly}
+                onChange={(e) => {
+                  setWeekday(Number(e.target.value));
+                }}
+              >
+                {uk.weekday.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={t.pair} className="flex-1">
+            {(c) => (
+              <Select
+                {...c}
+                value={pair}
+                disabled={readOnly}
+                onChange={(e) => {
+                  setPair(Number(e.target.value));
+                }}
+              >
+                {pairNumbers.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        <Field label={t.parity}>
+          {(c) => (
+            <Select
+              {...c}
+              value={parity}
               disabled={readOnly}
               onChange={(e) => {
-                setWeekday(Number(e.target.value));
+                setParity(e.target.value as SlotParityValue);
               }}
-              sx={{ flex: 1 }}
             >
-              {uk.weekday.map((name, i) => (
-                <MenuItem key={name} value={i + 1}>
-                  {name}
-                </MenuItem>
+              {(['EVERY', 'TOP', 'BOTTOM'] as const).map((p) => (
+                <option key={p} value={p}>
+                  {uk.builder.parity[p]}
+                </option>
               ))}
-            </TextField>
-            <TextField
-              select
-              label={t.pair}
-              value={pair}
+            </Select>
+          )}
+        </Field>
+        <Field label={t.room}>
+          {(c) => (
+            <Select
+              {...c}
+              value={roomId}
               disabled={readOnly}
               onChange={(e) => {
-                setPair(Number(e.target.value));
+                setRoomId(e.target.value);
               }}
-              sx={{ flex: 1 }}
             >
-              {pairNumbers.map((n) => (
-                <MenuItem key={n} value={n}>
-                  {n}
-                </MenuItem>
+              <option value="">{t.noRoom}</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
               ))}
-            </TextField>
-          </Stack>
-          <TextField
-            select
-            label={t.parity}
-            value={parity}
-            disabled={readOnly}
-            onChange={(e) => {
-              setParity(e.target.value as SlotParityValue);
-            }}
-          >
-            {(['EVERY', 'TOP', 'BOTTOM'] as const).map((p) => (
-              <MenuItem key={p} value={p}>
-                {uk.builder.parity[p]}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            label={t.room}
-            value={roomId}
-            disabled={readOnly}
-            onChange={(e) => {
-              setRoomId(e.target.value);
-            }}
-          >
-            <MenuItem value="">{t.noRoom}</MenuItem>
-            {rooms.map((r) => (
-              <MenuItem key={r.id} value={r.id}>
-                {r.name}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Stack>
-        <ErrorAlert error={save.error ?? remove.error} />
+            </Select>
+          )}
+        </Field>
+        <ErrorText error={save.error ?? remove.error} />
+        <DialogFooter>
+          {!readOnly ? (
+            <Button
+              variant="danger"
+              className="mr-auto"
+              loading={remove.isPending}
+              onClick={() => {
+                remove.mutate();
+              }}
+            >
+              {t.remove}
+            </Button>
+          ) : null}
+          <Button onClick={onClose}>{uk.common.close}</Button>
+          {!readOnly ? (
+            <Button
+              variant="primary"
+              loading={save.isPending}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {uk.common.save}
+            </Button>
+          ) : null}
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        {!readOnly && (
-          <Button
-            color="error"
-            onClick={() => {
-              remove.mutate();
-            }}
-            sx={{ mr: 'auto' }}
-          >
-            {t.remove}
-          </Button>
-        )}
-        <Button onClick={onClose}>{uk.common.close}</Button>
-        {!readOnly && (
-          <Button
-            variant="contained"
-            disabled={save.isPending}
-            onClick={() => {
-              save.mutate();
-            }}
-          >
-            {uk.common.save}
-          </Button>
-        )}
-      </DialogActions>
     </Dialog>
   );
 }

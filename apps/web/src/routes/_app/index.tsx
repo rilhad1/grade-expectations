@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { useMe } from '../../app/useMe';
-import { TodayScreen } from '../../features/today/TodayScreen';
+import { TodayPage } from '../../features/today/TodayPage';
 
-export const Route = createFileRoute('/_app/')({ component: TodayPage });
+export const Route = createFileRoute('/_app/')({ component: TodayRoute });
 
-function TodayPage() {
+function TodayRoute() {
   const { me } = useMe();
-  return <TodayScreen fullName={me?.user.fullName ?? ''} />;
+  return <TodayPage fullName={me?.user.fullName ?? ''} />;
 }

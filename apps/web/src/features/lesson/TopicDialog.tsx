@@ -1,76 +1,79 @@
-import {
-  Autocomplete,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-} from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { fetchTopics } from '../../api/teaching';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  Field,
+  Input,
+  Textarea,
+} from '../../design-system';
 import { uk } from '../../shared/i18n/uk';
 
-/** Тема й домашнє завдання заняття. Теми тематичного плану пропонуються як підказки. */
+/** Тема й домашнє завдання заняття. Порожнє поле скидає значення. */
 export function TopicDialog({
-  loadId,
   topic,
   homework,
   onSave,
   onClose,
 }: {
-  loadId: string;
   topic: string | null;
   homework: string | null;
   onSave: (v: { topicText: string | null; homework: string | null }) => void;
   onClose: () => void;
 }) {
-  const plan = useQuery({ queryKey: ['topics', loadId], queryFn: () => fetchTopics(loadId) });
-  const [text, setText] = useState(topic ?? '');
-  const [hw, setHw] = useState(homework ?? '');
-
+  const [t, setT] = useState(topic ?? '');
+  const [h, setH] = useState(homework ?? '');
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{uk.lesson.editTopic}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <Autocomplete
-            freeSolo
-            options={(plan.data?.topics ?? []).map((t) => t.title)}
-            inputValue={text}
-            onInputChange={(_, v) => {
-              setText(v);
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent title={uk.lesson.editTopic}>
+        <Field label={uk.lesson.topicLabel}>
+          {(c) => (
+            <Input
+              {...c}
+              value={t}
+              maxLength={500}
+              autoFocus
+              onChange={(e) => {
+                setT(e.target.value);
+              }}
+            />
+          )}
+        </Field>
+        <Field label={uk.lesson.homework}>
+          {(c) => (
+            <Textarea
+              {...c}
+              value={h}
+              maxLength={1000}
+              onChange={(e) => {
+                setH(e.target.value);
+              }}
+            />
+          )}
+        </Field>
+        <DialogFooter>
+          <Button onClick={onClose}>{uk.common.cancel}</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              onSave({
+                topicText: t.trim() === '' ? null : t.trim(),
+                homework: h.trim() === '' ? null : h.trim(),
+              });
+              onClose();
             }}
-            renderInput={(params) => (
-              <TextField {...params} autoFocus multiline label={uk.lesson.topicLabel} />
-            )}
-          />
-          <TextField
-            multiline
-            minRows={2}
-            label={uk.lesson.homework}
-            value={hw}
-            onChange={(e) => {
-              setHw(e.target.value);
-            }}
-          />
-        </Stack>
+          >
+            {uk.common.save}
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{uk.common.cancel}</Button>
-        <Button
-          variant="contained"
-          onClick={() => {
-            onSave({ topicText: text.trim() || null, homework: hw.trim() || null });
-            onClose();
-          }}
-        >
-          {uk.lesson.save}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

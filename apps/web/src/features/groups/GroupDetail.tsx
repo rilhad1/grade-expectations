@@ -1,81 +1,73 @@
 import type { GroupDetailDto, SubgroupDto } from '@ge/shared';
-import DeleteIcon from '@mui/icons-material/DeleteOutline';
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Select,
+  Skeleton,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+} from '../../design-system';
+import { IconPencil, IconPlus, IconTrash, IconUsers } from '../../design-system/icons';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
-import { ImportDialog } from './ImportDialog';
-import { StudentDialog } from './StudentDialog';
-import { SubgroupDialog } from './SubgroupDialog';
+import { ImportDialog, StudentDialog, SubgroupDialog } from './GroupDialogs';
 import { deleteSubgroup, fetchGroup, updateEnrollmentStatus } from './api';
 
 const g = uk.groups;
 const STATUSES = ['ACTIVE', 'ACADEMIC_LEAVE', 'EXPELLED', 'TRANSFERRED'] as const;
+type Status = (typeof STATUSES)[number];
+type Enrollment = GroupDetailDto['enrollments'][number];
 
 /** Склад групи: студенти, статуси, імпорт і підгрупи. */
 export function GroupDetail({ groupId }: { groupId: string }) {
   const queryClient = useQueryClient();
   const group = useQuery({ queryKey: ['group', groupId], queryFn: () => fetchGroup(groupId) });
   const [dialog, setDialog] = useState<'student' | 'import' | 'subgroup' | null>(null);
-  const [editStudent, setEditStudent] = useState<
-    GroupDetailDto['enrollments'][number]['student'] | null
-  >(null);
+  const [editStudent, setEditStudent] = useState<Enrollment['student'] | null>(null);
   const [editSubgroup, setEditSubgroup] = useState<SubgroupDto | null>(null);
+  const [pendingStatus, setPendingStatus] = useState<{ e: Enrollment; value: Status } | null>(null);
+  const [removing, setRemoving] = useState<SubgroupDto | null>(null);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['group', groupId] });
     await queryClient.invalidateQueries({ queryKey: ['groups'] });
   };
   const status = useMutation({
-    mutationFn: ({
-      id,
-      version,
-      value,
-    }: {
-      id: string;
-      version: number;
-      value: (typeof STATUSES)[number];
-    }) => updateEnrollmentStatus(id, version, value),
+    mutationFn: ({ e, value }: { e: Enrollment; value: Status }) =>
+      updateEnrollmentStatus(e.id, e.version, value),
     onSuccess: refresh,
   });
   const removeSubgroup = useMutation({ mutationFn: deleteSubgroup, onSuccess: refresh });
 
-  if (group.isPending) return <Typography>{uk.common.loading}</Typography>;
-  if (!group.data) return <ErrorAlert error={group.error} />;
+  if (group.isPending) return <Skeleton className="h-[240px]" />;
+  if (!group.data) return <ErrorText error={group.error} />;
   const data = group.data;
   const nameOf = (enrollmentId: string) => {
     const e = data.enrollments.find((x) => x.id === enrollmentId);
     return e ? `${e.student.lastName} ${e.student.firstName[0] ?? ''}.` : '';
   };
+  const change = (e: Enrollment, value: Status) => {
+    if (value === e.status) return;
+    // Відрахування, переведення й академвідпустка змінюють відомості: просимо підтвердження
+    if (value === 'ACTIVE') status.mutate({ e, value });
+    else setPendingStatus({ e, value });
+  };
 
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2, flexWrap: 'wrap' }}>
-        <Typography variant="h6" component="h2" sx={{ flexGrow: 1 }}>
+    <Card className="flex flex-col gap-16" role="region" aria-label={data.name}>
+      <div className="flex flex-wrap items-center gap-8">
+        <h2 className="m-0 flex-1 text-heading">
           {data.name} · {g.studentsCount.toLowerCase()}: {data.studentCount}
-        </Typography>
+        </h2>
         <Button
-          size="small"
-          variant="outlined"
           onClick={() => {
             setDialog('import');
           }}
@@ -83,137 +75,135 @@ export function GroupDetail({ groupId }: { groupId: string }) {
           {g.import}
         </Button>
         <Button
-          size="small"
-          variant="contained"
+          variant="primary"
+          icon={IconPlus}
           onClick={() => {
             setDialog('student');
           }}
         >
           {g.addStudent}
         </Button>
-      </Stack>
+      </div>
 
-      <ErrorAlert error={status.error ?? removeSubgroup.error} />
+      <ErrorText error={status.error ?? removeSubgroup.error} />
       {data.enrollments.length === 0 ? (
-        <Alert severity="info">{g.noStudents}</Alert>
+        <EmptyState icon={IconUsers} title={g.noStudents} />
       ) : (
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell width={48}>№</TableCell>
-              <TableCell>{g.students}</TableCell>
-              <TableCell>{g.status}</TableCell>
-              <TableCell align="right">{uk.common.actions}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {data.enrollments.map((e, i) => (
-              <TableRow key={e.id} hover sx={e.status === 'ACTIVE' ? undefined : { opacity: 0.6 }}>
-                <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{i + 1}</TableCell>
-                <TableCell>
-                  {e.student.lastName} {e.student.firstName} {e.student.middleName ?? ''}
-                </TableCell>
-                <TableCell>
-                  <Select
-                    size="small"
-                    variant="standard"
-                    value={e.status}
-                    inputProps={{ 'aria-label': g.changeStatus }}
-                    onChange={(ev) => {
-                      const value = STATUSES.find((s) => s === ev.target.value);
-                      if (value) status.mutate({ id: e.id, version: e.version, value });
-                    }}
-                  >
-                    {STATUSES.map((s) => (
-                      <MenuItem key={s} value={s}>
-                        {g.enrollmentStatus[s]}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </TableCell>
-                <TableCell align="right">
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setEditStudent(e.student);
-                    }}
-                  >
-                    {uk.common.edit}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <TableWrap>
+          <Table>
+            <thead>
+              <tr>
+                <Th className="w-[48px]">№</Th>
+                <Th className="text-left">{g.students}</Th>
+                <Th className="text-left">{g.status}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.enrollments.map((e, i) => (
+                <tr key={e.id} className={e.status === 'ACTIVE' ? undefined : 'opacity-70'}>
+                  <Td>{i + 1}</Td>
+                  <Td className="text-left">
+                    {e.student.lastName} {e.student.firstName} {e.student.middleName ?? ''}
+                  </Td>
+                  <Td className="text-left">
+                    <Select
+                      aria-label={`${g.changeStatus}: ${e.student.lastName}`}
+                      value={e.status}
+                      onChange={(ev) => {
+                        const value = STATUSES.find((s) => s === ev.target.value);
+                        if (value) change(e, value);
+                      }}
+                    >
+                      {STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {g.enrollmentStatus[s]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Td>
+                  <Td stickyEnd>
+                    <Button
+                      size="dense"
+                      variant="ghost"
+                      icon={IconPencil}
+                      aria-label={`${uk.common.edit}: ${e.student.lastName}`}
+                      onClick={() => {
+                        setEditStudent(e.student);
+                      }}
+                    >
+                      <span className="max-sm:sr-only">{uk.common.edit}</span>
+                    </Button>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableWrap>
       )}
 
-      <Box sx={{ mt: 3 }}>
-        <Stack direction="row" alignItems="center" sx={{ mb: 1 }}>
-          <Typography variant="subtitle1" component="h3" sx={{ flexGrow: 1 }}>
-            {g.subgroups}
-          </Typography>
+      <section className="flex flex-col gap-8">
+        <div className="flex items-center gap-8">
+          <h3 className="m-0 flex-1 text-title">{g.subgroups}</h3>
           <Button
-            size="small"
+            icon={IconPlus}
             onClick={() => {
               setDialog('subgroup');
             }}
           >
             {g.addSubgroup}
           </Button>
-        </Stack>
-        {data.subgroups.length === 0 && (
-          <Typography color="text.secondary" variant="body2">
-            {g.noSubgroups}
-          </Typography>
-        )}
+        </div>
+        {data.subgroups.length === 0 ? (
+          <p className="m-0 text-body-sm text-ink-muted">{g.noSubgroups}</p>
+        ) : null}
         {data.subgroups.map((s) => (
-          <Stack
-            key={s.id}
-            direction="row"
-            spacing={1}
-            alignItems="center"
-            sx={{ mb: 1, flexWrap: 'wrap' }}
-          >
-            <Chip
-              label={`${s.name} · ${s.enrollmentIds.length}`}
+          <div key={s.id} className="flex flex-wrap items-center gap-8">
+            <Button
+              size="dense"
               onClick={() => {
                 setEditSubgroup(s);
               }}
-            />
-            <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+            >
+              {s.name} · {s.enrollmentIds.length}
+            </Button>
+            <span className="min-w-0 flex-1 text-body-sm text-ink-muted">
               {s.enrollmentIds.slice(0, 6).map(nameOf).join(', ')}
               {s.enrollmentIds.length > 6 ? '…' : ''}
-            </Typography>
-            <IconButton
-              size="small"
-              aria-label={uk.common.delete}
+            </span>
+            <Button
+              iconOnly
+              size="dense"
+              variant="ghost"
+              icon={IconTrash}
+              aria-label={`${uk.common.delete}: ${s.name}`}
               onClick={() => {
-                if (window.confirm(g.deleteSubgroupConfirm)) removeSubgroup.mutate(s.id);
+                setRemoving(s);
               }}
-            >
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+            />
+          </div>
         ))}
-      </Box>
+      </section>
 
-      {dialog === 'import' && (
+      {dialog === 'import' ? (
         <ImportDialog
           groupId={groupId}
           onClose={() => {
             setDialog(null);
           }}
         />
-      )}
-      {dialog === 'student' && (
+      ) : null}
+      {dialog === 'student' ? (
         <StudentDialog
           groupId={groupId}
           onClose={() => {
             setDialog(null);
           }}
         />
-      )}
-      {editStudent && (
+      ) : null}
+      {editStudent ? (
         <StudentDialog
           groupId={groupId}
           student={editStudent}
@@ -221,16 +211,16 @@ export function GroupDetail({ groupId }: { groupId: string }) {
             setEditStudent(null);
           }}
         />
-      )}
-      {dialog === 'subgroup' && (
+      ) : null}
+      {dialog === 'subgroup' ? (
         <SubgroupDialog
           group={data}
           onClose={() => {
             setDialog(null);
           }}
         />
-      )}
-      {editSubgroup && (
+      ) : null}
+      {editSubgroup ? (
         <SubgroupDialog
           group={data}
           subgroup={editSubgroup}
@@ -238,7 +228,40 @@ export function GroupDetail({ groupId }: { groupId: string }) {
             setEditSubgroup(null);
           }}
         />
-      )}
-    </Paper>
+      ) : null}
+      <ConfirmDialog
+        open={pendingStatus !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingStatus(null);
+        }}
+        title={
+          pendingStatus
+            ? `${g.changeStatus}: ${g.enrollmentStatus[pendingStatus.value]}`
+            : g.changeStatus
+        }
+        description={
+          pendingStatus
+            ? `${pendingStatus.e.student.lastName} ${pendingStatus.e.student.firstName}`
+            : ''
+        }
+        confirmLabel={uk.common.yes}
+        onConfirm={() => {
+          if (pendingStatus) status.mutate(pendingStatus);
+        }}
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null);
+        }}
+        title={g.deleteSubgroupConfirm}
+        description={removing?.name ?? ''}
+        confirmLabel={uk.common.delete}
+        destructive
+        onConfirm={() => {
+          if (removing) removeSubgroup.mutate(removing.id);
+        }}
+      />
+    </Card>
   );
 }

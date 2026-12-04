@@ -640,6 +640,8 @@ model Attendance {
   lessonId     String           @db.Uuid
   enrollmentId String           @db.Uuid
   status       AttendanceStatus @default(PRESENT)
+  /// Відмітку «н» поставила система після кінця пари (ніхто не відмітив); ручна зміна скидає ознаку (ADR-032)
+  auto         Boolean          @default(false)
   /// Момент редагування на пристрої (LWW по клітинці, ADR-019)
   editedAt     DateTime?
   createdAt    DateTime         @default(now())

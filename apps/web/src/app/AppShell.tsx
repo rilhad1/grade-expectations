@@ -1,36 +1,27 @@
 import type { MeResponse } from '@ge/shared';
-import { pageOf, rescheduleRequestDtoSchema } from '@ge/shared';
-import { Box, useMediaQuery, useTheme } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-import { get } from '../api/http';
+import { Badge, ToastProvider, ToastViewport, TooltipProvider } from '../design-system';
+import { uk } from '../shared/i18n/uk';
 
 import { AppSidebar } from './AppSidebar';
-import { ArchivePill, AppTopbar } from './AppTopbar';
-import { MobileNav } from './MobileNav';
-import { useCurrentSemester } from './SemesterSwitcher';
+import { MobileTabBar } from './MobileTabBar';
+import { SemesterSwitcher } from './SemesterSwitcher';
 import { SyncIndicator } from './SyncIndicator';
 import { SyncToasts } from './SyncToasts';
 import { WeekBadge } from './WeekBadge';
 import { navFor } from './nav';
 import { resolveActiveRole, useRoleStore } from './roleStore';
-
-function usePendingRequests(enabled: boolean): number {
-  const { data } = useQuery({
-    queryKey: ['requests', 'pending-count'],
-    queryFn: () =>
-      get('/reschedule-requests?status=PENDING&limit=200', pageOf(rescheduleRequestDtoSchema)),
-    enabled,
-    refetchInterval: 60_000,
-  });
-  return data?.items.length ?? 0;
-}
+import { useSidebarStore } from './sidebarStore';
+import { useCurrentSemester } from './useCurrentSemester';
+import { useIsWide } from './useIsWide';
+import { usePendingRequests } from './usePendingRequests';
 
 /**
- * Оболонка: на десктопі — бічна панель + шапка, на телефоні — тонка смуга стану зверху й нижня
- * панель (на «На парі» вони ховаються, там власна шапка й закріплена нижня панель дій).
+ * Оболонка. Ноутбук: бічне меню 232 px (згортається до 64) і верхня панель 56 px з тижнем, семестром
+ * і станом синхронізації. Телефон: тонка смуга стану зверху й нижня панель на 4 розділи; на екрані
+ * заняття (`/lessons/...`) вони ховаються, там власна шапка.
  */
 export function AppShell({
   me,
@@ -41,66 +32,66 @@ export function AppShell({
   onLogout: () => void;
   children: ReactNode;
 }) {
-  const theme = useTheme();
-  const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const preferred = useRoleStore((s) => s.preferredRole);
   const role = resolveActiveRole(me.roles, preferred);
   const items = navFor(role);
   const requestsCount = usePendingRequests(role === 'MODERATOR');
   const { semester } = useCurrentSemester();
   const path = useRouterState({ select: (s) => s.location.pathname });
-
-  if (desktop) {
-    return (
-      <Box sx={{ minHeight: '100vh', display: 'flex', bgcolor: 'background.default' }}>
-        <SyncToasts />
-        <AppSidebar
-          me={me}
-          items={items}
-          path={path}
-          requestsCount={requestsCount}
-          onLogout={onLogout}
-        />
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <AppTopbar />
-          <Box component="main" sx={{ flex: 1, minWidth: 0, p: { md: 3, lg: '28px 32px' } }}>
-            {children}
-          </Box>
-        </Box>
-      </Box>
-    );
-  }
-
+  const wide = useIsWide();
+  const storedCollapsed = useSidebarStore((s) => s.collapsed);
+  const setCollapsed = useSidebarStore((s) => s.setCollapsed);
+  const collapsed = storedCollapsed ?? !wide;
   const bare = path.startsWith('/lessons/');
+  const archived = semester?.status === 'CLOSED';
+
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <SyncToasts />
-      {!bare && (
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1,
-            px: 2,
-            py: 1.25,
-            bgcolor: 'background.paper',
-            borderBottom: 1,
-            borderColor: 'divider',
-          }}
-        >
-          {semester?.status === 'CLOSED' ? (
-            <ArchivePill />
-          ) : (
-            <WeekBadge semester={semester} large />
-          )}
-          <SyncIndicator />
-        </Box>
-      )}
-      <Box component="main" sx={{ p: 2, pb: bare ? 2 : 14 }}>
-        {children}
-      </Box>
-      {!bare && <MobileNav path={path} />}
-    </Box>
+    <TooltipProvider>
+      <ToastProvider>
+        <div className="min-h-screen bg-bg font-sans text-body text-ink md:flex">
+          <AppSidebar
+            me={me}
+            items={items}
+            requestsCount={requestsCount}
+            collapsed={collapsed}
+            onToggle={() => {
+              setCollapsed(!collapsed);
+            }}
+            onLogout={onLogout}
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-header hidden h-header-h items-center gap-12 border-b border-border bg-surface px-24 md:flex">
+              <span className="flex-1" />
+              {archived ? <Badge tone="warning">{uk.header.archive}</Badge> : null}
+              <WeekBadge semester={semester} />
+              <SemesterSwitcher />
+              <SyncIndicator />
+            </header>
+            {bare ? null : (
+              <div className="flex items-center justify-between gap-8 border-b border-border bg-surface px-16 py-8 md:hidden">
+                {archived ? (
+                  <Badge tone="warning">{uk.header.archive}</Badge>
+                ) : (
+                  <WeekBadge semester={semester} />
+                )}
+                <SyncIndicator compact />
+              </div>
+            )}
+            <main
+              className={
+                bare
+                  ? 'min-w-0 flex-1 p-16 md:p-24'
+                  : 'min-w-0 flex-1 p-16 pb-[96px] md:p-24 md:pb-24 lg:px-32'
+              }
+            >
+              {children}
+            </main>
+          </div>
+          {bare ? null : <MobileTabBar />}
+        </div>
+        <SyncToasts />
+        <ToastViewport />
+      </ToastProvider>
+    </TooltipProvider>
   );
 }

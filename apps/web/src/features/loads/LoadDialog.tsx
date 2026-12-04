@@ -1,19 +1,19 @@
 import type { DisciplineDto, GroupDto, LoadDto, SemesterFullDto, UserDto } from '@ge/shared';
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  MenuItem,
-  Stack,
-  TextField,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  Field,
+  Input,
+  Select,
+} from '../../design-system';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 import { fetchGroup } from '../groups/api';
 
 import { createLoad, updateLoad, type LoadFormValues } from './api';
@@ -72,138 +72,158 @@ export function LoadDialog({
   });
 
   const editing = load !== undefined;
+  const valid =
+    v.disciplineId !== '' && v.groupId !== '' && v.teacherId !== '' && v.plannedHours > 0;
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{editing ? l.edit : l.add}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <TextField
-            select
-            label={l.discipline}
-            value={v.disciplineId}
-            disabled={editing}
-            onChange={(e) => {
-              set('disciplineId', e.target.value);
-            }}
-          >
-            {disciplines.map((d) => (
-              <MenuItem key={d.id} value={d.id}>
-                {d.title}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              select
-              label={l.group}
-              value={v.groupId}
-              disabled={editing}
-              onChange={(e) => {
-                setV({ ...v, groupId: e.target.value, subgroupId: null });
-              }}
-              sx={{ flex: 1 }}
-            >
-              {groups.map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.name}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              label={l.subgroup}
-              value={v.subgroupId ?? ''}
-              disabled={editing}
-              onChange={(e) => {
-                set('subgroupId', e.target.value === '' ? null : e.target.value);
-              }}
-              sx={{ flex: 1 }}
-            >
-              <MenuItem value="">{l.wholeGroup}</MenuItem>
-              {(group.data?.subgroups ?? []).map((s) => (
-                <MenuItem key={s.id} value={s.id}>
-                  {s.name}
-                </MenuItem>
-              ))}
-              {editing && load.subgroup && (
-                <MenuItem value={load.subgroup.id}>{load.subgroup.name}</MenuItem>
-              )}
-            </TextField>
-          </Stack>
-          <TextField
-            select
-            label={l.teacher}
-            value={v.teacherId}
-            onChange={(e) => {
-              set('teacherId', e.target.value);
-            }}
-          >
-            {teachers.map((t) => (
-              <MenuItem key={t.id} value={t.id}>
-                {t.fullName}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              select
-              label={l.kind}
-              value={v.kind}
-              disabled={editing}
-              onChange={(e) => {
-                set('kind', KINDS.find((k) => k === e.target.value) ?? 'LECTURE');
-              }}
-              sx={{ flex: 1 }}
-            >
-              {KINDS.map((k) => (
-                <MenuItem key={k} value={k}>
-                  {l.kinds[k]}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              label={l.plannedHours}
-              type="number"
-              value={v.plannedHours}
-              onChange={(e) => {
-                set('plannedHours', Number(e.target.value));
-              }}
-              sx={{ flex: 1 }}
-            />
-            <TextField
-              select
-              label={l.controlForm}
-              value={v.controlForm}
-              onChange={(e) => {
-                set('controlForm', e.target.value === 'CREDIT' ? 'CREDIT' : 'EXAM');
-              }}
-              sx={{ flex: 1 }}
-            >
-              <MenuItem value="EXAM">{l.controlForms.EXAM}</MenuItem>
-              <MenuItem value="CREDIT">{l.controlForms.CREDIT}</MenuItem>
-            </TextField>
-          </Stack>
-        </Stack>
-        <ErrorAlert error={save.error} />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{uk.common.cancel}</Button>
-        <Button
-          variant="contained"
-          disabled={
-            save.isPending ||
-            v.disciplineId === '' ||
-            v.groupId === '' ||
-            v.teacherId === '' ||
-            v.plannedHours <= 0
-          }
-          onClick={() => {
-            save.mutate();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent title={editing ? l.edit : l.add}>
+        <form
+          className="flex flex-col gap-16"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) save.mutate();
           }}
         >
-          {uk.common.save}
-        </Button>
-      </DialogActions>
+          <Field label={l.discipline}>
+            {(c) => (
+              <Select
+                {...c}
+                value={v.disciplineId}
+                disabled={editing}
+                onChange={(e) => {
+                  set('disciplineId', e.target.value);
+                }}
+              >
+                {disciplines.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <div className="flex gap-12">
+            <Field label={l.group} className="flex-1">
+              {(c) => (
+                <Select
+                  {...c}
+                  value={v.groupId}
+                  disabled={editing}
+                  onChange={(e) => {
+                    setV({ ...v, groupId: e.target.value, subgroupId: null });
+                  }}
+                >
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label={l.subgroup} className="flex-1">
+              {(c) => (
+                <Select
+                  {...c}
+                  value={v.subgroupId ?? ''}
+                  disabled={editing}
+                  onChange={(e) => {
+                    set('subgroupId', e.target.value === '' ? null : e.target.value);
+                  }}
+                >
+                  <option value="">{l.wholeGroup}</option>
+                  {(group.data?.subgroups ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                  {editing && load.subgroup ? (
+                    <option value={load.subgroup.id}>{load.subgroup.name}</option>
+                  ) : null}
+                </Select>
+              )}
+            </Field>
+          </div>
+          <Field label={l.teacher}>
+            {(c) => (
+              <Select
+                {...c}
+                value={v.teacherId}
+                onChange={(e) => {
+                  set('teacherId', e.target.value);
+                }}
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <div className="flex flex-wrap gap-12">
+            <Field label={l.kind} className="min-w-[140px] flex-1">
+              {(c) => (
+                <Select
+                  {...c}
+                  value={v.kind}
+                  disabled={editing}
+                  onChange={(e) => {
+                    set('kind', KINDS.find((k) => k === e.target.value) ?? 'LECTURE');
+                  }}
+                >
+                  {KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {l.kinds[k]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label={l.plannedHours} className="min-w-[140px] flex-1">
+              {(c) => (
+                <Input
+                  {...c}
+                  type="number"
+                  min={1}
+                  value={v.plannedHours}
+                  onChange={(e) => {
+                    set('plannedHours', Number(e.target.value));
+                  }}
+                />
+              )}
+            </Field>
+            <Field label={l.controlForm} className="min-w-[140px] flex-1">
+              {(c) => (
+                <Select
+                  {...c}
+                  value={v.controlForm}
+                  onChange={(e) => {
+                    set('controlForm', e.target.value === 'CREDIT' ? 'CREDIT' : 'EXAM');
+                  }}
+                >
+                  <option value="EXAM">{l.controlForms.EXAM}</option>
+                  <option value="CREDIT">{l.controlForms.CREDIT}</option>
+                </Select>
+              )}
+            </Field>
+          </div>
+          <ErrorText error={save.error} />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button">{uk.common.cancel}</Button>
+            </DialogClose>
+            <Button type="submit" variant="primary" disabled={!valid} loading={save.isPending}>
+              {uk.common.save}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
     </Dialog>
   );
 }

@@ -1,31 +1,28 @@
 import type { UserDto } from '@ge/shared';
-import {
-  Alert,
-  Box,
-  Button,
-  Checkbox,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { q } from '../../api/queries';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  EmptyState,
+  Field,
+  Input,
+  Skeleton,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+} from '../../design-system';
+import { IconPencil, IconPlus, IconUsers } from '../../design-system/icons';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
 import { createUser, updateUserRoles } from './api';
 
@@ -43,22 +40,19 @@ function RoleChecks({
     onChange(on ? [...roles, role] : roles.filter((r) => r !== role));
   };
   return (
-    <Stack direction="row">
+    <fieldset className="m-0 flex gap-16 border-0 p-0">
+      <legend className="sr-only">{u.roles}</legend>
       {(['TEACHER', 'MODERATOR'] as const).map((role) => (
-        <FormControlLabel
+        <Checkbox
           key={role}
-          control={
-            <Checkbox
-              checked={roles.includes(role)}
-              onChange={(e) => {
-                toggle(role, e.target.checked);
-              }}
-            />
-          }
+          checked={roles.includes(role)}
           label={uk.roles[role]}
+          onCheckedChange={(checked) => {
+            toggle(role, checked === true);
+          }}
         />
       ))}
-    </Stack>
+    </fieldset>
   );
 }
 
@@ -73,75 +67,86 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
   const result = create.data;
+  const valid = email.trim() !== '' && fullName.trim() !== '' && roles.length > 0;
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{result ? u.created : u.add}</DialogTitle>
-      <DialogContent>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        // Тимчасовий пароль показується один раз: клік поза діалогом його не закриває
+        if (!open && !result) onClose();
+      }}
+    >
+      <DialogContent
+        title={result ? u.created : u.add}
+        onInteractOutside={(e) => {
+          if (result) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (result) e.preventDefault();
+        }}
+      >
         {result ? (
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography>
+          <>
+            <p className="m-0 text-body">
               {result.fullName} · {result.email}
-            </Typography>
-            <Alert severity="warning">
-              <strong>{u.tempPassword}:</strong>
-              <Box
-                component="code"
-                sx={{ display: 'block', fontSize: 20, my: 1, userSelect: 'all' }}
-              >
-                {result.temporaryPassword}
-              </Box>
-              {u.tempHint}
-            </Alert>
-          </Stack>
+            </p>
+            <div className="rounded-md bg-warning-bg p-16 text-warning-fg">
+              <b>{u.tempPassword}:</b>
+              <code className="my-8 block select-all text-title">{result.temporaryPassword}</code>
+              <span className="text-body-sm">{u.tempHint}</span>
+            </div>
+            <DialogFooter>
+              <Button variant="primary" onClick={onClose}>
+                {uk.common.done}
+              </Button>
+            </DialogFooter>
+          </>
         ) : (
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField
-              autoFocus
-              type="email"
-              label={u.email}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-              }}
-            />
-            <TextField
-              label={u.fullName}
-              value={fullName}
-              onChange={(e) => {
-                setFullName(e.target.value);
-              }}
-            />
+          <form
+            className="flex flex-col gap-16"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid) create.mutate();
+            }}
+          >
+            <Field label={u.email}>
+              {(c) => (
+                <Input
+                  {...c}
+                  autoFocus
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                  }}
+                />
+              )}
+            </Field>
+            <Field label={u.fullName}>
+              {(c) => (
+                <Input
+                  {...c}
+                  value={fullName}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                  }}
+                />
+              )}
+            </Field>
             <RoleChecks roles={roles} onChange={setRoles} />
-            <ErrorAlert error={create.error} />
-          </Stack>
+            <ErrorText error={create.error} />
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button">{uk.common.cancel}</Button>
+              </DialogClose>
+              <Button type="submit" variant="primary" disabled={!valid} loading={create.isPending}>
+                {uk.common.create}
+              </Button>
+            </DialogFooter>
+          </form>
         )}
       </DialogContent>
-      <DialogActions>
-        {result ? (
-          <Button variant="contained" onClick={onClose}>
-            {uk.common.done}
-          </Button>
-        ) : (
-          <>
-            <Button onClick={onClose}>{uk.common.cancel}</Button>
-            <Button
-              variant="contained"
-              disabled={
-                email.trim() === '' ||
-                fullName.trim() === '' ||
-                roles.length === 0 ||
-                create.isPending
-              }
-              onClick={() => {
-                create.mutate();
-              }}
-            >
-              {uk.common.create}
-            </Button>
-          </>
-        )}
-      </DialogActions>
     </Dialog>
   );
 }
@@ -157,24 +162,31 @@ function RolesDialog({ user, onClose }: { user: UserDto; onClose: () => void }) 
     },
   });
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{user.fullName}</DialogTitle>
-      <DialogContent>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent title={user.fullName}>
         <RoleChecks roles={roles} onChange={setRoles} />
-        <ErrorAlert error={save.error} />
+        <ErrorText error={save.error} />
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>{uk.common.cancel}</Button>
+          </DialogClose>
+          <Button
+            variant="primary"
+            disabled={roles.length === 0}
+            loading={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {uk.common.save}
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{uk.common.cancel}</Button>
-        <Button
-          variant="contained"
-          disabled={roles.length === 0 || save.isPending}
-          onClick={() => {
-            save.mutate();
-          }}
-        >
-          {uk.common.save}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }
@@ -186,79 +198,84 @@ export function UsersTab() {
   const rows = query.data ?? [];
 
   return (
-    <>
-      <Box sx={{ mb: 2 }}>
+    <div className="flex flex-col gap-16">
+      <div>
         <Button
-          variant="contained"
+          variant="primary"
+          icon={IconPlus}
           onClick={() => {
             setCreating(true);
           }}
         >
           {u.add}
         </Button>
-      </Box>
-      <ErrorAlert error={query.error} />
-      {query.isSuccess && rows.length === 0 && <Alert severity="info">{u.empty}</Alert>}
-      {rows.length > 0 && (
-        <Paper variant="outlined" sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{u.fullName}</TableCell>
-                <TableCell>{u.email}</TableCell>
-                <TableCell>{u.roles}</TableCell>
-                <TableCell align="right">{uk.common.actions}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
+      </div>
+      <ErrorText error={query.error} />
+      {query.isPending ? (
+        <Skeleton className="h-[160px]" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={IconUsers} title={u.empty} />
+      ) : (
+        <TableWrap>
+          <Table>
+            <thead>
+              <tr>
+                <Th className="text-left">{u.fullName}</Th>
+                <Th className="text-left">{u.email}</Th>
+                <Th className="text-left">{u.roles}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
               {rows.map((x) => (
-                <TableRow key={x.id} hover>
-                  <TableCell>{x.fullName}</TableCell>
-                  <TableCell>{x.email}</TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={0.5}>
+                <tr key={x.id}>
+                  <Td className="text-left">{x.fullName}</Td>
+                  <Td className="text-left">{x.email}</Td>
+                  <Td className="text-left">
+                    <span className="flex gap-4">
                       {x.roles.map((r) => (
-                        <Chip
-                          key={r}
-                          size="small"
-                          variant="outlined"
-                          color="primary"
-                          label={uk.roles[r]}
-                        />
+                        <Badge key={r} tone="info">
+                          {uk.roles[r]}
+                        </Badge>
                       ))}
-                    </Stack>
-                  </TableCell>
-                  <TableCell align="right">
+                    </span>
+                  </Td>
+                  <Td stickyEnd>
                     <Button
-                      size="small"
+                      size="dense"
+                      variant="ghost"
+                      icon={IconPencil}
+                      aria-label={`${uk.common.edit}: ${x.fullName}`}
                       onClick={() => {
                         setEditing(x);
                       }}
                     >
-                      {uk.common.edit}
+                      <span className="max-sm:sr-only">{uk.common.edit}</span>
                     </Button>
-                  </TableCell>
-                </TableRow>
+                  </Td>
+                </tr>
               ))}
-            </TableBody>
+            </tbody>
           </Table>
-        </Paper>
+        </TableWrap>
       )}
-      {creating && (
+      {creating ? (
         <CreateUserDialog
           onClose={() => {
             setCreating(false);
           }}
         />
-      )}
-      {editing && (
+      ) : null}
+      {editing ? (
         <RolesDialog
           user={editing}
           onClose={() => {
             setEditing(null);
           }}
         />
-      )}
-    </>
+      ) : null}
+    </div>
   );
 }

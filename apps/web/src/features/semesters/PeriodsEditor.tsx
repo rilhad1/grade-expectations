@@ -1,10 +1,10 @@
 import { PeriodKind, type PeriodInput } from '@ge/shared';
-import DeleteIcon from '@mui/icons-material/DeleteOutline';
-import { Button, IconButton, MenuItem, Stack, TextField } from '@mui/material';
 
+import { Button, Field, Input, Select } from '../../design-system';
+import { IconPlus, IconTrash } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
 
-/** Редактор періодів семестру: канікули, свята, атестації, сесія. */
+/** Редактор періодів семестру: канікули, свята, атестації, сесія (по курсах). */
 export function PeriodsEditor({
   value,
   onChange,
@@ -15,82 +15,91 @@ export function PeriodsEditor({
   const update = (index: number, patch: Partial<PeriodInput>) => {
     onChange(value.map((p, i) => (i === index ? { ...p, ...patch } : p)));
   };
+  const s = uk.semesters;
 
   return (
-    <Stack spacing={1.5}>
+    <section aria-label={s.periods} className="flex flex-col gap-12">
+      <h3 className="m-0 text-label">{s.periods}</h3>
       {value.map((period, index) => (
-        <Stack
+        <div
           key={index}
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1}
-          alignItems={{ sm: 'center' }}
+          role="group"
+          aria-label={`${s.periods} ${String(index + 1)}`}
+          className="flex flex-wrap items-end gap-8"
         >
-          <TextField
-            select
-            size="small"
-            label={uk.semesters.periodKind}
-            value={period.kind}
-            onChange={(e) => {
-              update(index, { kind: e.target.value as PeriodInput['kind'] });
-            }}
-            sx={{ minWidth: 240 }}
-          >
-            {PeriodKind.values.map((kind) => (
-              <MenuItem key={kind} value={kind}>
-                {uk.semesters.periodKinds[kind]}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label={uk.semesters.periodCourse}
-            value={period.course === null ? '' : String(period.course)}
-            onChange={(e) => {
-              update(index, { course: e.target.value === '' ? null : Number(e.target.value) });
-            }}
-            sx={{ minWidth: 130 }}
-          >
-            <MenuItem value="">{uk.semesters.allCourses}</MenuItem>
-            {[1, 2, 3, 4].map((c) => (
-              <MenuItem key={c} value={String(c)}>
-                {uk.semesters.courseN(c)}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            size="small"
-            type="date"
-            label={uk.semesters.startDate}
-            value={period.startDate}
-            slotProps={{ inputLabel: { shrink: true } }}
-            onChange={(e) => {
-              update(index, { startDate: e.target.value });
-            }}
-          />
-          <TextField
-            size="small"
-            type="date"
-            label={uk.semesters.endDate}
-            value={period.endDate}
-            slotProps={{ inputLabel: { shrink: true } }}
-            onChange={(e) => {
-              update(index, { endDate: e.target.value });
-            }}
-          />
-          <IconButton
-            aria-label={uk.common.delete}
+          <Field label={s.periodKind} className="min-w-[200px] flex-1">
+            {(c) => (
+              <Select
+                {...c}
+                value={period.kind}
+                onChange={(e) => {
+                  update(index, { kind: e.target.value as PeriodInput['kind'] });
+                }}
+              >
+                {PeriodKind.values.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {s.periodKinds[kind]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={s.periodCourse} className="w-[120px]">
+            {(c) => (
+              <Select
+                {...c}
+                value={period.course === null ? '' : String(period.course)}
+                onChange={(e) => {
+                  update(index, { course: e.target.value === '' ? null : Number(e.target.value) });
+                }}
+              >
+                <option value="">{s.allCourses}</option>
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={String(n)}>
+                    {s.courseN(n)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label={s.startDate} className="w-[150px]">
+            {(c) => (
+              <Input
+                {...c}
+                type="date"
+                value={period.startDate}
+                onChange={(e) => {
+                  update(index, { startDate: e.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <Field label={s.endDate} className="w-[150px]">
+            {(c) => (
+              <Input
+                {...c}
+                type="date"
+                value={period.endDate}
+                onChange={(e) => {
+                  update(index, { endDate: e.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <Button
+            iconOnly
+            variant="ghost"
+            icon={IconTrash}
+            aria-label={`${uk.common.delete}: ${s.periods} ${String(index + 1)}`}
             onClick={() => {
               onChange(value.filter((_, i) => i !== index));
             }}
-          >
-            <DeleteIcon />
-          </IconButton>
-        </Stack>
+          />
+        </div>
       ))}
       <div>
         <Button
-          size="small"
+          icon={IconPlus}
           onClick={() => {
             onChange([
               ...value,
@@ -98,9 +107,9 @@ export function PeriodsEditor({
             ]);
           }}
         >
-          {uk.semesters.addPeriod}
+          {s.addPeriod}
         </Button>
       </div>
-    </Stack>
+    </section>
   );
 }

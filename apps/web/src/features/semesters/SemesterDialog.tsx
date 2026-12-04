@@ -1,27 +1,21 @@
 import type { AcademicYearDto, SemesterFullDto } from '@ge/shared';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { Button, Dialog, DialogClose, DialogContent, DialogFooter } from '../../design-system';
+import { ErrorText } from '../../shared/ErrorText';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
-import {
-  SemesterForm,
-  emptySemesterValues,
-  valuesFromSemester,
-  type SemesterFormValues,
-} from './SemesterForm';
+import { SemesterForm } from './SemesterFields';
 import { createSemesterFromForm, updateSemesterFromForm } from './api';
+import { emptySemesterValues, valuesFromSemester, type SemesterFormValues } from './semesterForm';
 
 /** Створення або редагування семестру (разом із періодами). */
 export function SemesterDialog({
-  open,
   onClose,
   years,
   semester,
 }: {
-  open: boolean;
   onClose: () => void;
   years: readonly AcademicYearDto[];
   semester?: SemesterFullDto;
@@ -44,31 +38,38 @@ export function SemesterDialog({
   });
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>
-        {semester ? uk.semesters.editSemester : uk.semesters.createSemester}
-      </DialogTitle>
-      <DialogContent>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        wide
+        title={semester ? uk.semesters.editSemester : uk.semesters.createSemester}
+      >
         <SemesterForm
           values={values}
           onChange={setValues}
           years={years}
           editing={semester !== undefined}
         />
-        <ErrorAlert error={save.error} />
+        <ErrorText error={save.error} />
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button>{uk.common.cancel}</Button>
+          </DialogClose>
+          <Button
+            variant="primary"
+            loading={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {uk.common.save}
+          </Button>
+        </DialogFooter>
       </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{uk.common.cancel}</Button>
-        <Button
-          variant="contained"
-          disabled={save.isPending}
-          onClick={() => {
-            save.mutate();
-          }}
-        >
-          {save.isPending ? uk.common.saving : uk.common.save}
-        </Button>
-      </DialogActions>
     </Dialog>
   );
 }

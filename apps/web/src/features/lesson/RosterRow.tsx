@@ -1,270 +1,122 @@
 import type { GradeEntry, LessonDetailDto, RosterEntry } from '@ge/shared';
-import AddIcon from '@mui/icons-material/Add';
-import { Box, ButtonBase, Menu, MenuItem, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 
+import { AttendanceButtons, AttendanceChip, Badge, Button, GradeChip } from '../../design-system';
+import type { AttendanceState } from '../../design-system';
+import { IconPlus } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { GradeChip } from '../../shared/ui/GradeChip';
-import { StatusChip } from '../../shared/ui/StatusChip';
 
-import { gradeLabel, isValidGrade } from './model';
+import { isValidGrade, scaleRange } from './model';
 
-type Status = RosterEntry['attendance'];
-const STATUSES: Status[] = ['PRESENT', 'ABSENT', 'EXCUSED', 'LATE'];
-
-const rowBg: Record<Status, string> = {
-  PRESENT: 'background.paper',
-  ABSENT: 'ge.att.absent.row',
-  EXCUSED: 'ge.att.excused.row',
-  LATE: 'background.paper',
+const MAX: Record<LessonDetailDto['scale'], number> = {
+  TWELVE: 12,
+  FIVE: 5,
+  HUNDRED: 100,
+  PASS_FAIL: 1,
 };
 
+/** Вигляд відмітки в рядку: без відмітки «не відмічено»; авто-«н» окремо (ADR-032). */
+export function rosterState(entry: Pick<RosterEntry, 'attendance' | 'auto'>): AttendanceState {
+  if (entry.attendance === null) return 'unmarked';
+  if (entry.auto && entry.attendance === 'ABSENT') return 'auto';
+  return { PRESENT: 'present', ABSENT: 'absent', EXCUSED: 'excused', LATE: 'late' }[
+    entry.attendance
+  ] as AttendanceState;
+}
+
 /**
- * Рядок студента (макет C): прізвище, явний перемикач «Був | н», оцінки чіпами й поле швидкої оцінки.
- * Тап по прізвищу відкриває меню всіх відміток (нп, з); «+» відкриває шторку з типом оцінки.
- * Статус завжди з літерою, не лише кольором.
+ * Рядок студента на парі: ім'я, відмітка Б/н/нп/з одним дотиком, оцінки чіпами (тап по чіпу змінює),
+ * швидке поле оцінки (Enter або вихід із поля зберігає) і «+» для діалогу оцінки.
  */
 export function RosterRow({
   index,
   entry,
   scale,
+  disabled,
   onAttendance,
-  onAddGrade,
   onQuickGrade,
-  onEditGrade,
+  onOpenGrade,
 }: {
   index: number;
   entry: RosterEntry;
   scale: LessonDetailDto['scale'];
-  onAttendance: (status: Status) => void;
-  onAddGrade: () => void;
-  /** Оцінка, вписана у поле рядка (тип — за видом заняття). */
+  disabled: boolean;
+  onAttendance: (status: 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'LATE') => void;
   onQuickGrade: (value: number) => void;
-  onEditGrade: (grade: GradeEntry) => void;
+  onOpenGrade: (grade?: GradeEntry) => void;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const state = rosterState(entry);
+  const last = entry.grades.at(-1);
   const [text, setText] = useState('');
-  const fullName = `${entry.lastName} ${entry.firstName}`;
-  const away = entry.attendance === 'ABSENT' || entry.attendance === 'EXCUSED';
-  const absent = entry.attendance === 'ABSENT';
-  const present = entry.attendance === 'PRESENT';
-  const typed = text.trim() === '' ? null : Number(text);
-  const invalid = typed !== null && !isValidGrade(scale, typed);
-  // Для «зараховано / не зараховано» вводити нічого: оцінка ставиться шторкою
-  const quickField = scale !== 'PASS_FAIL';
+  const name = `${entry.lastName} ${entry.firstName}`;
+  const { min, max } = scaleRange[scale];
 
   const commit = () => {
-    if (typed === null || invalid) return;
-    onQuickGrade(typed);
+    const n = Number(text);
     setText('');
+    if (text.trim() !== '' && isValidGrade(scale, n)) onQuickGrade(n);
   };
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: 1,
-        rowGap: 0,
-        py: 0.5,
-        pl: 1,
-        pr: 1.5,
-        borderBottom: 1,
-        borderColor: 'divider',
-        bgcolor: rowBg[entry.attendance],
-      }}
-    >
-      <ButtonBase
-        data-testid={`row-${entry.enrollmentId}`}
-        aria-label={`${fullName}. ${uk.lesson.attendance[entry.attendance]}`}
-        aria-haspopup="menu"
-        onClick={(e) => {
-          setAnchor(e.currentTarget);
-        }}
-        sx={{
-          flex: { xs: '1 1 100%', sm: '1 1 0' },
-          minWidth: 0,
-          justifyContent: 'flex-start',
-          textAlign: 'left',
-          minHeight: 36,
-          borderRadius: '6px',
-          px: 0.5,
-          gap: 1,
-        }}
-      >
-        <Typography
-          className="tnum"
-          sx={{ width: 22, textAlign: 'right', fontSize: 13, color: 'ge.text3', flexShrink: 0 }}
-        >
-          {index}
-        </Typography>
-        <Typography
-          noWrap
-          sx={{
-            flexGrow: 1,
-            minWidth: 0,
-            fontSize: 17,
-            color: away ? 'text.secondary' : 'text.primary',
-          }}
-        >
-          {fullName}
-        </Typography>
-        {!present && !absent && <StatusChip status={entry.attendance} />}
-      </ButtonBase>
-
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          flexWrap: 'wrap',
-          pl: { xs: 3.5, sm: 0 },
-          width: { xs: '100%', sm: 'auto' },
-        }}
-      >
-        <Box
-          role="radiogroup"
-          aria-label={uk.lesson.attendanceToggleFor(fullName)}
-          sx={{
-            display: 'inline-flex',
-            border: 1,
-            borderColor: 'ge.line2',
-            borderRadius: '8px',
-            overflow: 'hidden',
-            flexShrink: 0,
-          }}
-        >
-          <ButtonBase
-            role="radio"
-            aria-checked={present}
-            data-testid={`present-${entry.enrollmentId}`}
+    <li className="flex flex-col gap-8 border-0 border-b border-solid border-border p-12 last:border-b-0">
+      <div className="flex items-center gap-8">
+        <span className="w-[24px] shrink-0 text-right text-body-sm text-ink-muted">{index}</span>
+        <span className="min-w-0 flex-1 truncate text-body font-semibold">{name}</span>
+        {state === 'unmarked' ? <Badge>не відмічено</Badge> : null}
+        {state === 'auto' ? <AttendanceChip state="auto" /> : null}
+        {entry.grades.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            disabled={disabled}
+            aria-label={`Змінити оцінку ${String(g.value)}: ${name}`}
             onClick={() => {
-              onAttendance('PRESENT');
+              onOpenGrade(g);
             }}
-            sx={{
-              minWidth: 56,
-              height: 40,
-              px: 1.5,
-              fontSize: 15,
-              fontWeight: present ? 600 : 500,
-              bgcolor: present ? 'ge.accentSoft' : 'background.paper',
-              color: present ? 'primary.main' : 'text.secondary',
-            }}
+            className="cursor-pointer rounded-sm border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:shadow-focus"
           >
-            {uk.lesson.wasPresent}
-          </ButtonBase>
-          <ButtonBase
-            role="radio"
-            aria-checked={absent}
-            data-testid={`absent-${entry.enrollmentId}`}
-            onClick={() => {
-              onAttendance('ABSENT');
-            }}
-            sx={{
-              minWidth: 56,
-              height: 40,
-              px: 1.5,
-              fontSize: 15,
-              fontWeight: absent ? 700 : 500,
-              borderLeft: 1,
-              borderColor: 'ge.line2',
-              bgcolor: absent ? 'ge.errBg' : 'background.paper',
-              color: absent ? 'ge.errFg' : 'text.secondary',
-            }}
-          >
-            {uk.lesson.attendanceShort.ABSENT}
-          </ButtonBase>
-        </Box>
-
-        <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexShrink: 0 }}>
-          {entry.grades.map((g) => (
-            <ButtonBase
-              key={g.id}
-              onClick={() => {
-                onEditGrade(g);
-              }}
-              aria-label={`${uk.lesson.gradeKinds[g.kind]} ${gradeLabel(scale, g.value)}`}
-              sx={{ borderRadius: '6px', minWidth: 30 }}
-            >
-              <GradeChip value={g.value} scale={scale} />
-            </ButtonBase>
-          ))}
-        </Box>
-
-        {quickField && (
-          <TextField
+            <GradeChip value={g.value} max={MAX[scale]} />
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-8">
+        <AttendanceButtons
+          label={uk.lesson.attendanceToggleFor(name)}
+          value={state}
+          large
+          className="flex-1"
+          onSelect={(status) => {
+            if (!disabled) onAttendance(status);
+          }}
+        />
+        {scale !== 'PASS_FAIL' ? (
+          <input
+            inputMode="numeric"
+            aria-label={uk.lesson.gradeInputFor(name)}
+            placeholder={`${String(min)}–${String(max)}`}
+            disabled={disabled}
             value={text}
-            error={invalid}
             onChange={(e) => {
               setText(e.target.value.replace(/\D/g, '').slice(0, 3));
             }}
             onBlur={commit}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commit();
-              }
+              if (e.key === 'Enter') commit();
             }}
-            placeholder={uk.lesson.gradeInputPlaceholder}
-            hiddenLabel
-            size="small"
-            slotProps={{
-              htmlInput: {
-                inputMode: 'numeric',
-                enterKeyHint: 'done',
-                'aria-label': uk.lesson.gradeInputFor(fullName),
-                className: 'tnum',
-                style: { textAlign: 'center', fontSize: 17, fontWeight: 600 },
-              },
-            }}
-            sx={{ width: 76, '& .MuiInputBase-root': { height: 40 } }}
+            className="h-touch-min w-[72px] rounded-md border border-border-control bg-surface px-8 text-center font-sans text-mobile-grade text-ink placeholder:text-body-sm placeholder:text-ink-muted focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed"
           />
-        )}
-        <ButtonBase
-          aria-label={uk.lesson.addGradeFor(fullName)}
-          onClick={onAddGrade}
-          sx={{
-            height: 40,
-            minWidth: 40,
-            px: scale === 'PASS_FAIL' ? 1.25 : 0,
-            border: 1,
-            borderColor: 'ge.line2',
-            borderRadius: '8px',
-            bgcolor: 'background.paper',
-            color: 'primary.main',
-            fontSize: 14,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
+        ) : null}
+        <Button
+          iconOnly
+          size="touch"
+          icon={IconPlus}
+          disabled={disabled}
+          aria-label={uk.lesson.addGradeFor(name)}
+          onClick={() => {
+            onOpenGrade(last && scale === 'PASS_FAIL' ? last : undefined);
           }}
-        >
-          {scale === 'PASS_FAIL' ? uk.lesson.addGrade : <AddIcon fontSize="small" />}
-        </ButtonBase>
-      </Box>
-
-      <Menu
-        anchorEl={anchor}
-        open={anchor !== null}
-        onClose={() => {
-          setAnchor(null);
-        }}
-        slotProps={{ paper: { sx: { width: 260 } } }}
-      >
-        {STATUSES.map((s) => (
-          <MenuItem
-            key={s}
-            selected={s === entry.attendance}
-            onClick={() => {
-              onAttendance(s);
-              setAnchor(null);
-            }}
-            sx={{ minHeight: 48, gap: 1.5 }}
-          >
-            <StatusChip status={s} present />
-            {uk.lesson.attendance[s]}
-          </MenuItem>
-        ))}
-      </Menu>
-    </Box>
+        />
+      </div>
+    </li>
   );
 }

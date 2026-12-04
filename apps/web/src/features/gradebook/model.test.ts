@@ -31,7 +31,11 @@ const dto = (): GradebookDto =>
 describe('оптимістичні зміни клітинок', () => {
   it('відмітка у порожній клітинці створює її', () => {
     const next = setCellAttendance(dto(), 'b', 'l1', 'ABSENT');
-    expect(next.students[1]?.cells['l1']).toEqual({ attendance: 'ABSENT', grades: [] });
+    expect(next.students[1]?.cells['l1']).toEqual({
+      attendance: 'ABSENT',
+      auto: false,
+      grades: [],
+    });
     expect(next.students[0]?.cells['l1']?.grades).toHaveLength(1); // інші студенти не змінились
   });
   it('оцінка: додається нова, наявна оновлюється зі збереженням версії та коментаря', () => {
@@ -59,12 +63,13 @@ describe('оптимістичні зміни клітинок', () => {
 describe('cellText', () => {
   it('оцінки й літера відмітки; «присутній» не показується', () => {
     expect(cellText(undefined, short)).toBe('');
-    expect(cellText({ attendance: 'PRESENT', grades: [] }, short)).toBe('');
-    expect(cellText({ attendance: 'ABSENT', grades: [] }, short)).toBe('н');
+    expect(cellText({ attendance: 'PRESENT', auto: false, grades: [] }, short)).toBe('');
+    expect(cellText({ attendance: 'ABSENT', auto: false, grades: [] }, short)).toBe('н');
     expect(
       cellText(
         {
           attendance: 'EXCUSED',
+          auto: false,
           grades: [
             { id: '1', kind: 'ORAL', value: 10, comment: null, version: 0 },
             { id: '2', kind: 'TEST', value: 8, comment: null, version: 0 },

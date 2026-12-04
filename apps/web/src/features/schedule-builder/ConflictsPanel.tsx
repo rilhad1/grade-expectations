@@ -1,33 +1,32 @@
 import type { ConflictDto } from '@ge/shared';
-import { Alert, Chip, Paper, Stack, Typography } from '@mui/material';
 
+import { Badge, Card } from '../../design-system';
+import { IconAlertTriangle, IconCircleCheck } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
 
 export function ConflictsPanel({ conflicts }: { conflicts: readonly ConflictDto[] }) {
   return (
-    <Paper variant="outlined" sx={{ p: 1.5, width: '100%' }}>
-      <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>
+    <Card
+      role="region"
+      aria-labelledby="conflicts-panel"
+      className="flex w-full flex-col gap-8 p-12"
+    >
+      <h2 id="conflicts-panel" className="m-0 text-title">
         {uk.builder.conflicts} ({conflicts.length})
-      </Typography>
-      {conflicts.length === 0 && (
-        <Alert severity="success" icon={false}>
+      </h2>
+      {conflicts.length === 0 ? (
+        <Badge tone="success" icon={IconCircleCheck}>
           {uk.builder.noConflicts}
-        </Alert>
-      )}
-      <Stack spacing={1}>
-        {conflicts.map((c, i) => (
-          <Alert key={i} severity="error" icon={false} sx={{ py: 0.5 }}>
-            <Chip
-              size="small"
-              color="error"
-              variant="outlined"
-              label={uk.builder.conflictTypes[c.type]}
-              sx={{ mb: 0.5 }}
-            />
-            <Typography variant="body2">{c.message}</Typography>
-          </Alert>
-        ))}
-      </Stack>
-    </Paper>
+        </Badge>
+      ) : null}
+      {conflicts.map((c, i) => (
+        <div key={i} className="flex flex-col gap-4 rounded-md bg-danger-bg p-8 text-danger-fg">
+          <Badge tone="danger" icon={IconAlertTriangle}>
+            {uk.builder.conflictTypes[c.type]}
+          </Badge>
+          <span className="text-body-sm">{c.message}</span>
+        </div>
+      ))}
+    </Card>
   );
 }

@@ -1,23 +1,11 @@
 import type { GradingRules, LoadDto } from '@ge/shared';
-import AddIcon from '@mui/icons-material/Add';
-import RemoveIcon from '@mui/icons-material/Remove';
-import {
-  Alert,
-  Box,
-  Button,
-  IconButton,
-  InputAdornment,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { saveRules } from '../../api/teaching';
+import { Button, Field, Input, Select } from '../../design-system';
+import { IconMinus, IconPlus } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
 
 import { WEIGHT_KINDS, weightsFromForm } from './rulesModel';
 
@@ -32,7 +20,6 @@ function NumberStepper({
   min,
   max,
   step = 1,
-  suffix,
 }: {
   label: string;
   value: string;
@@ -40,7 +27,6 @@ function NumberStepper({
   min: number;
   max: number;
   step?: number;
-  suffix?: string;
 }) {
   const n = Number(value);
   const bump = (delta: number) => {
@@ -48,54 +34,42 @@ function NumberStepper({
     onChange(String(Math.min(max, Math.max(min, base + delta))));
   };
   return (
-    <TextField
-      label={label}
-      type="number"
-      value={value}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
-      slotProps={{
-        htmlInput: { min, max, step, style: { textAlign: 'center' } },
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <IconButton
-                size="small"
-                edge="start"
-                aria-label={`${label}: −`}
-                disabled={n <= min}
-                onClick={() => {
-                  bump(-step);
-                }}
-              >
-                <RemoveIcon fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ),
-          endAdornment: (
-            <InputAdornment position="end">
-              {suffix && (
-                <Typography variant="body2" color="text.secondary" sx={{ mr: 0.5 }}>
-                  {suffix}
-                </Typography>
-              )}
-              <IconButton
-                size="small"
-                edge="end"
-                aria-label={`${label}: +`}
-                disabled={n >= max}
-                onClick={() => {
-                  bump(step);
-                }}
-              >
-                <AddIcon fontSize="small" />
-              </IconButton>
-            </InputAdornment>
-          ),
-        },
-      }}
-    />
+    <Field label={label}>
+      {(c) => (
+        <div className="flex items-center gap-8">
+          <Button
+            iconOnly
+            icon={IconMinus}
+            aria-label={`${label}: −`}
+            disabled={n <= min}
+            onClick={() => {
+              bump(-step);
+            }}
+          />
+          <Input
+            {...c}
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            className="text-center"
+            onChange={(e) => {
+              onChange(e.target.value);
+            }}
+          />
+          <Button
+            iconOnly
+            icon={IconPlus}
+            aria-label={`${label}: +`}
+            disabled={n >= max}
+            onClick={() => {
+              bump(step);
+            }}
+          />
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -137,79 +111,92 @@ export function RulesEditor({ load }: { load: LoadDto }) {
   });
 
   return (
-    <Stack spacing={2}>
-      <TextField
-        select
-        label={d.scale}
-        value={scale}
-        onChange={(e) => {
-          save.reset();
-          setScale(SCALES.find((s) => s === e.target.value) ?? 'TWELVE');
-        }}
-      >
-        {SCALES.map((s) => (
-          <MenuItem key={s} value={s}>
-            {d.scales[s]}
-          </MenuItem>
-        ))}
-      </TextField>
-      <div>
-        <Typography variant="subtitle2" gutterBottom>
-          {d.weights}
-        </Typography>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
+    <div className="flex flex-col gap-16">
+      <Field label={d.scale}>
+        {(c) => (
+          <Select
+            {...c}
+            value={scale}
+            onChange={(e) => {
+              save.reset();
+              setScale(SCALES.find((s) => s === e.target.value) ?? 'TWELVE');
+            }}
+          >
+            {SCALES.map((s) => (
+              <option key={s} value={s}>
+                {d.scales[s]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-8 p-0 text-label">{d.weights}</legend>
+        <div className="grid grid-cols-2 gap-12">
           {WEIGHT_KINDS.map((k) => (
-            <TextField
-              key={k}
-              size="small"
-              label={uk.lesson.gradeKinds[k]}
-              value={weights[k]}
-              onChange={(e) => {
-                save.reset();
-                setWeights({ ...weights, [k]: e.target.value });
-              }}
-            />
+            <Field key={k} label={uk.lesson.gradeKinds[k]} className="min-w-0">
+              {(c) => (
+                <Input
+                  {...c}
+                  inputMode="decimal"
+                  value={weights[k]}
+                  onChange={(e) => {
+                    save.reset();
+                    setWeights({ ...weights, [k]: e.target.value });
+                  }}
+                />
+              )}
+            </Field>
           ))}
-        </Box>
-      </div>
-      <Stack spacing={1.5}>
-        <NumberStepper
-          label={d.minGrades}
-          value={minGrades}
-          onChange={setMinGrades}
-          min={0}
-          max={50}
-        />
-        <NumberStepper
-          label={d.maxAbsence}
-          value={maxAbsence}
-          onChange={setMaxAbsence}
-          min={0}
-          max={100}
-          step={5}
-          suffix="%"
-        />
-      </Stack>
-      <TextField
-        select
-        label={d.missedTest}
-        value={missed}
-        onChange={(e) => {
-          setMissed(e.target.value === 'ZERO' ? 'ZERO' : 'IGNORE');
-        }}
-      >
-        <MenuItem value="IGNORE">{d.missedIgnore}</MenuItem>
-        <MenuItem value="ZERO">{d.missedZero}</MenuItem>
-      </TextField>
-      <Alert severity="info" icon={false}>
+        </div>
+      </fieldset>
+      <NumberStepper
+        label={d.minGrades}
+        value={minGrades}
+        onChange={setMinGrades}
+        min={0}
+        max={50}
+      />
+      <NumberStepper
+        label={d.maxAbsence}
+        value={maxAbsence}
+        onChange={setMaxAbsence}
+        min={0}
+        max={100}
+        step={5}
+      />
+      <Field label={d.missedTest}>
+        {(c) => (
+          <Select
+            {...c}
+            value={missed}
+            onChange={(e) => {
+              setMissed(e.target.value === 'ZERO' ? 'ZERO' : 'IGNORE');
+            }}
+          >
+            <option value="IGNORE">{d.missedIgnore}</option>
+            <option value="ZERO">{d.missedZero}</option>
+          </Select>
+        )}
+      </Field>
+      <p className="m-0 rounded-md bg-surface-sunken px-16 py-12 text-body-sm text-ink-muted">
         {d.rulesSummary(next.minGrades, next.maxUnexcusedAbsencePercent)}
-      </Alert>
-      <ErrorAlert error={save.error} />
-      {save.isSuccess && <Alert severity="success">{d.rulesSaved}</Alert>}
+      </p>
+      {save.error ? (
+        <p role="alert" className="m-0 text-body-sm font-semibold text-danger-fg">
+          {save.error.message}
+        </p>
+      ) : null}
+      {save.isSuccess ? (
+        <p role="status" className="m-0 text-body-sm font-semibold text-success-fg">
+          {d.rulesSaved}
+        </p>
+      ) : null}
       <div>
         <Button
-          variant="contained"
-          disabled={!valid || save.isPending}
+          variant="primary"
+          disabled={!valid}
+          loading={save.isPending}
           onClick={() => {
             save.mutate();
           }}
@@ -217,6 +204,6 @@ export function RulesEditor({ load }: { load: LoadDto }) {
           {d.saveRules}
         </Button>
       </div>
-    </Stack>
+    </div>
   );
 }

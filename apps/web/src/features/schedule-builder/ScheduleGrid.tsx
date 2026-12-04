@@ -1,20 +1,18 @@
 import type { BellDto, LoadDto, RoomDto, SlotDto } from '@ge/shared';
-import { Box, ButtonBase, Typography } from '@mui/material';
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 
+import { cx } from '../../design-system/cx';
+import { IconAlertTriangle } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { disciplineTone } from '../../shared/ui/discipline';
 
 import { loadCaption, slotsInCell, type SlotParityValue } from './model';
 
 const DRAG_TYPE = 'application/x-ge-drag';
 export type DragPayload = { kind: 'load' | 'slot'; id: string };
 
-const encode = (payload: DragPayload) => JSON.stringify(payload);
 export function decodeDrag(event: DragEvent): DragPayload | null {
   try {
-    const raw = event.dataTransfer.getData(DRAG_TYPE);
-    const parsed = JSON.parse(raw) as Partial<DragPayload>;
+    const parsed = JSON.parse(event.dataTransfer.getData(DRAG_TYPE)) as Partial<DragPayload>;
     return (parsed.kind === 'load' || parsed.kind === 'slot') && typeof parsed.id === 'string'
       ? { kind: parsed.kind, id: parsed.id }
       : null;
@@ -25,7 +23,7 @@ export function decodeDrag(event: DragEvent): DragPayload | null {
 
 /** Початок перетягування: використовується і картками навантаження, і слотами. */
 export function startDrag(event: DragEvent, payload: DragPayload) {
-  event.dataTransfer.setData(DRAG_TYPE, encode(payload));
+  event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(payload));
   event.dataTransfer.effectAllowed = 'move';
 }
 
@@ -62,47 +60,39 @@ function SlotCard({
   readOnly: boolean;
   onSelect: () => void;
 }) {
-  const tone = disciplineTone(load?.discipline.color ?? '#5D6B78');
   return (
-    <ButtonBase
+    <button
+      type="button"
       draggable={!readOnly}
       onDragStart={(e) => {
         startDrag(e, { kind: 'slot', id: slot.id });
       }}
       onClick={onSelect}
-      aria-label={`${load ? loadCaption(load) : ''} ${load ? uk.loads.kindsShort[load.kind] : ''}`.trim()}
+      aria-label={`${load ? loadCaption(load) : ''} ${load ? uk.loads.kindsShort[load.kind] : ''}${conflict ? `, ${uk.builder.conflictMark}` : ''}`.trim()}
       data-testid={`slot-${slot.id}`}
       data-conflict={conflict ? 'true' : undefined}
-      sx={{
-        display: 'block',
-        textAlign: 'left',
-        width: '100%',
-        px: 0.75,
-        py: 0.5,
-        borderRadius: '6px',
-        border: conflict ? '2px solid' : '1px solid',
-        borderColor: conflict ? 'ge.err' : tone.border,
-        bgcolor: tone.tint,
-        boxShadow: conflict
-          ? '0 0 0 3px color-mix(in srgb, var(--mui-palette-ge-err) 14%, transparent)'
-          : 'none',
-        fontSize: 12,
-        lineHeight: 1.25,
-        cursor: readOnly ? 'pointer' : 'grab',
-      }}
+      style={{ borderLeftColor: load?.discipline.color ?? '#5D6B78' }}
+      className={cx(
+        'flex w-full flex-col rounded-sm border border-l-4 border-solid bg-surface-sunken px-8 py-4 text-left font-sans text-ink focus-visible:outline-none focus-visible:shadow-focus',
+        conflict ? 'border-danger-fg' : 'border-border',
+        readOnly ? 'cursor-pointer' : 'cursor-grab',
+      )}
     >
-      <Typography component="span" sx={{ display: 'block', fontSize: 12, fontWeight: 600 }}>
+      <span className="flex items-center gap-4 text-body-sm font-semibold">
+        {conflict ? (
+          <IconAlertTriangle size={14} aria-hidden className="shrink-0 text-danger-fg" />
+        ) : null}
         {load?.discipline.shortTitle} · {load ? uk.loads.kindsShort[load.kind] : ''}
-      </Typography>
-      <Typography component="span" sx={{ display: 'block', fontSize: 11 }}>
+      </span>
+      <span className="text-caption">
         {load?.group.name}
         {load?.subgroup ? ` · ${load.subgroup.name}` : ''}
-      </Typography>
-      <Typography component="span" color="text.secondary" sx={{ display: 'block', fontSize: 11 }}>
+      </span>
+      <span className="text-caption text-ink-muted">
         {load?.teacher.fullName}
         {room ? ` · ${room.name}` : ''}
-      </Typography>
-    </ButtonBase>
+      </span>
+    </button>
   );
 }
 
@@ -120,12 +110,12 @@ function Zone({
   testId: string;
   onDropped: (e: DragEvent) => void;
   readOnly: boolean;
-  children?: React.ReactNode;
+  children?: ReactNode;
   strip?: boolean;
 }) {
   const [over, setOver] = useState(false);
   return (
-    <Box
+    <div
       data-testid={testId}
       role="group"
       aria-label={ariaLabel}
@@ -143,36 +133,20 @@ function Zone({
         setOver(false);
         if (!readOnly) onDropped(e);
       }}
-      sx={{
-        position: 'relative',
-        flex: strip ? '0 0 auto' : 1,
-        minHeight: strip ? 18 : 40,
-        p: 0.25,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0.5,
-        bgcolor: over ? 'action.hover' : 'transparent',
-        outline: over ? '2px dashed' : 'none',
-        outlineColor: 'primary.main',
-        outlineOffset: -2,
-      }}
+      className={cx(
+        'relative flex flex-col gap-4 p-4',
+        strip ? 'min-h-[18px] flex-none' : 'min-h-[40px] flex-1',
+        over && 'bg-accent-soft outline-dashed outline-2 -outline-offset-2 outline-accent',
+      )}
     >
-      <Typography
-        component="span"
-        sx={{
-          position: 'absolute',
-          right: 4,
-          top: 1,
-          fontSize: 9,
-          color: 'text.disabled',
-          pointerEvents: 'none',
-          textTransform: 'uppercase',
-        }}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute right-4 top-[1px] text-[9px] uppercase text-ink-muted"
       >
         {label}
-      </Typography>
+      </span>
       {children}
-    </Box>
+    </div>
   );
 }
 
@@ -188,47 +162,28 @@ export function ScheduleGrid({
   onSelectSlot,
 }: Props) {
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: '84px repeat(6, minmax(140px, 1fr))',
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: '10px',
-        overflow: 'auto',
-        bgcolor: 'background.paper',
-      }}
+    <div
+      className="grid overflow-auto rounded-lg border border-solid border-border bg-surface"
+      style={{ gridTemplateColumns: '84px repeat(6, minmax(150px, 1fr))' }}
     >
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', p: 1 }} />
+      <div className="border-0 border-b border-solid border-border p-8" />
       {WEEKDAYS.map((day) => (
-        <Box
+        <div
           key={day}
-          sx={{
-            borderBottom: 1,
-            borderLeft: 1,
-            borderColor: 'divider',
-            p: 1,
-            textAlign: 'center',
-            fontWeight: 600,
-          }}
+          className="border-0 border-b border-l border-solid border-border p-8 text-center text-label"
         >
           {uk.weekday[day - 1]}
-        </Box>
+        </div>
       ))}
 
       {bells.map((bell) => (
-        <Box key={bell.pairNumber} sx={{ display: 'contents' }}>
-          <Box sx={{ borderBottom: 1, borderColor: 'divider', p: 1, fontSize: 12 }}>
+        <div key={bell.pairNumber} className="contents">
+          <div className="border-0 border-b border-solid border-border p-8 text-body-sm">
             <strong>{bell.pairNumber}</strong>
-            <Typography
-              component="div"
-              variant="caption"
-              color="text.secondary"
-              sx={{ fontVariantNumeric: 'tabular-nums' }}
-            >
+            <div className="text-caption tabular-nums text-ink-muted">
               {bell.startsAt}–{bell.endsAt}
-            </Typography>
-          </Box>
+            </div>
+          </div>
           {WEEKDAYS.map((day) => {
             const cell = slotsInCell(slots, day, bell.pairNumber);
             const render = (parity: SlotParityValue) =>
@@ -251,24 +206,17 @@ export function ScheduleGrid({
               const payload = decodeDrag(e);
               if (payload) onDrop(payload, day, bell.pairNumber, parity);
             };
-            const name = `${uk.weekday[day - 1]}, ${bell.pairNumber} ${uk.builder.pairLabel}`;
+            const name = `${uk.weekday[day - 1]}, ${String(bell.pairNumber)} ${uk.builder.pairLabel}`;
             return (
-              <Box
+              <div
                 key={day}
-                sx={{
-                  borderBottom: 1,
-                  borderLeft: 1,
-                  borderColor: 'divider',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  minHeight: 112,
-                }}
+                className="flex min-h-[112px] flex-col border-0 border-b border-l border-solid border-border"
               >
                 <Zone
                   strip
                   label={uk.builder.every}
                   ariaLabel={`${name}, ${uk.builder.every}`}
-                  testId={`zone-${day}-${bell.pairNumber}-EVERY`}
+                  testId={`zone-${String(day)}-${String(bell.pairNumber)}-EVERY`}
                   readOnly={readOnly}
                   onDropped={drop('EVERY')}
                 >
@@ -277,7 +225,7 @@ export function ScheduleGrid({
                 <Zone
                   label={uk.builder.topShort}
                   ariaLabel={`${name}, ${uk.builder.parity.TOP}`}
-                  testId={`zone-${day}-${bell.pairNumber}-TOP`}
+                  testId={`zone-${String(day)}-${String(bell.pairNumber)}-TOP`}
                   readOnly={readOnly}
                   onDropped={drop('TOP')}
                 >
@@ -286,17 +234,17 @@ export function ScheduleGrid({
                 <Zone
                   label={uk.builder.bottomShort}
                   ariaLabel={`${name}, ${uk.builder.parity.BOTTOM}`}
-                  testId={`zone-${day}-${bell.pairNumber}-BOTTOM`}
+                  testId={`zone-${String(day)}-${String(bell.pairNumber)}-BOTTOM`}
                   readOnly={readOnly}
                   onDropped={drop('BOTTOM')}
                 >
                   {render('BOTTOM')}
                 </Zone>
-              </Box>
+              </div>
             );
           })}
-        </Box>
+        </div>
       ))}
-    </Box>
+    </div>
   );
 }

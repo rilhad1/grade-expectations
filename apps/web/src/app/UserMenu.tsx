@@ -1,24 +1,27 @@
 import type { MeResponse, Role } from '@ge/shared';
-import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
-import UnfoldMoreOutlined from '@mui/icons-material/UnfoldMoreOutlined';
+
 import {
-  Box,
-  ButtonBase,
-  Divider,
-  ListItemIcon,
-  ListItemText,
+  Icon,
   Menu,
+  MenuContent,
   MenuItem,
-  Typography,
-} from '@mui/material';
-import { useState } from 'react';
-
+  MenuLabel,
+  MenuSeparator,
+  MenuTrigger,
+} from '../design-system';
+import { cx } from '../design-system/cx';
+import {
+  IconCheck,
+  IconDeviceDesktop,
+  IconLogout,
+  IconMoon,
+  IconSun,
+} from '../design-system/icons';
 import { uk } from '../shared/i18n/uk';
-import { RoleBadge } from '../shared/ui/Badges';
-import { SegmentedControl } from '../shared/ui/SegmentedControl';
 
-import { ThemeModeSwitch } from './ThemeModeSwitch';
 import { resolveActiveRole, useRoleStore } from './roleStore';
+import { useThemeStore } from './themeStore';
+import type { ThemeMode } from './themeStore';
 
 export const initials = (fullName: string): string =>
   fullName
@@ -28,51 +31,13 @@ export const initials = (fullName: string): string =>
     .slice(0, 2)
     .toUpperCase();
 
-/** Кружок з ініціалами. */
-export function Initials({ name, size = 32 }: { name: string; size?: number }) {
-  return (
-    <Box
-      component="span"
-      aria-hidden
-      sx={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        flexShrink: 0,
-        bgcolor: 'ge.sunken',
-        border: '1px solid',
-        borderColor: 'ge.line2',
-        color: 'text.secondary',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: size > 36 ? 16 : 12,
-        fontWeight: 600,
-      }}
-    >
-      {initials(name)}
-    </Box>
-  );
-}
+const MODES: { value: ThemeMode; label: string; icon: typeof IconSun }[] = [
+  { value: 'light', label: uk.theme.light, icon: IconSun },
+  { value: 'dark', label: uk.theme.dark, icon: IconMoon },
+  { value: 'system', label: uk.theme.system, icon: IconDeviceDesktop },
+];
 
-/** Вибір ролі (лише коли їх кілька): перемикач у меню користувача й на сторінці «Ще». */
-export function RoleSwitch({ me }: { me: MeResponse }) {
-  const preferred = useRoleStore((s) => s.preferredRole);
-  const setPreferred = useRoleStore((s) => s.setPreferredRole);
-  const active = resolveActiveRole(me.roles, preferred);
-  if (me.roles.length < 2 || active === null) return null;
-  return (
-    <SegmentedControl<Role>
-      ariaLabel={uk.menu.switchRole}
-      value={active}
-      fullWidth
-      onChange={setPreferred}
-      options={me.roles.map((role) => ({ value: role, label: uk.roles[role] }))}
-    />
-  );
-}
-
-/** Кнопка користувача внизу бічної панелі з меню: роль, тема, вихід. */
+/** Кнопка користувача: роль (якщо їх кілька), тема, вихід. */
 export function UserMenu({
   me,
   onLogout,
@@ -82,103 +47,76 @@ export function UserMenu({
   onLogout: () => void;
   collapsed?: boolean;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const preferred = useRoleStore((s) => s.preferredRole);
+  const setPreferred = useRoleStore((s) => s.setPreferredRole);
   const active = resolveActiveRole(me.roles, preferred);
+  const mode = useThemeStore((s) => s.mode);
+  const setMode = useThemeStore((s) => s.setMode);
 
   return (
-    <>
-      <ButtonBase
-        aria-label={uk.menu.account}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        onClick={(e) => {
-          setAnchor(e.currentTarget);
-        }}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.25,
-          width: '100%',
-          minHeight: 48,
-          px: collapsed ? 0 : 1,
-          py: 0.75,
-          borderRadius: '8px',
-          justifyContent: collapsed ? 'center' : 'flex-start',
-          textAlign: 'left',
-          ...(anchor !== null && { bgcolor: 'ge.sunken' }),
-          '&:hover': { bgcolor: 'ge.sunken' },
-        }}
-      >
-        <Initials name={me.user.fullName} />
-        {!collapsed && (
-          <>
-            <Box
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '3px',
-                alignItems: 'flex-start',
-              }}
-            >
-              <Typography noWrap sx={{ fontWeight: 500, maxWidth: '100%' }}>
-                {me.user.fullName}
-              </Typography>
-              {active !== null && <RoleBadge role={active} />}
-            </Box>
-            <UnfoldMoreOutlined fontSize="small" sx={{ color: 'ge.text3' }} />
-          </>
-        )}
-      </ButtonBase>
-      <Menu
-        anchorEl={anchor}
-        open={anchor !== null}
-        onClose={() => {
-          setAnchor(null);
-        }}
-        anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
-        transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ paper: { sx: { width: 248, mt: -1 } } }}
-      >
-        <Box sx={{ px: 2, pt: 1, pb: 1.25 }}>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            {me.user.email}
-          </Typography>
-        </Box>
-        {me.roles.length > 1 && (
-          <Box sx={{ px: 1.5, pb: 1.5 }}>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              component="div"
-              sx={{ px: 0.5, pb: 0.75 }}
-            >
-              {uk.menu.switchRole}
-            </Typography>
-            <RoleSwitch me={me} />
-          </Box>
-        )}
-        <Box sx={{ px: 1.5, pb: 1.5 }}>
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            component="div"
-            sx={{ px: 0.5, pb: 0.75 }}
+    <Menu>
+      <MenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={uk.menu.account}
+          className={cx(
+            'flex min-h-control-default cursor-pointer items-center gap-8 rounded-md border-0 bg-transparent p-8 text-left font-sans',
+            'text-ink hover:bg-accent-soft focus-visible:outline-none focus-visible:shadow-focus',
+            collapsed && 'justify-center',
+          )}
+        >
+          <span
+            aria-hidden
+            className="grid h-32 w-32 shrink-0 place-items-center rounded-full bg-accent-soft text-caption font-bold text-accent-ink"
           >
-            {uk.menu.theme}
-          </Typography>
-          <ThemeModeSwitch fullWidth />
-        </Box>
-        <Divider />
-        <MenuItem onClick={onLogout} sx={{ mt: 0.5, height: 36 }}>
-          <ListItemIcon>
-            <LogoutOutlined fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>{uk.menu.logout}</ListItemText>
+            {initials(me.user.fullName)}
+          </span>
+          {collapsed ? null : (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-label">{me.user.fullName}</span>
+              {active ? (
+                <span className="block text-caption text-ink-muted">{uk.roles[active]}</span>
+              ) : null}
+            </span>
+          )}
+        </button>
+      </MenuTrigger>
+      <MenuContent side="top" align="start">
+        {me.roles.length > 1 ? (
+          <>
+            <MenuLabel>{uk.menu.switchRole}</MenuLabel>
+            {me.roles.map((role: Role) => (
+              <MenuItem
+                key={role}
+                icon={role === active ? IconCheck : undefined}
+                onSelect={() => {
+                  setPreferred(role);
+                }}
+              >
+                {uk.roles[role]}
+              </MenuItem>
+            ))}
+            <MenuSeparator />
+          </>
+        ) : null}
+        <MenuLabel>{uk.menu.theme}</MenuLabel>
+        {MODES.map((m) => (
+          <MenuItem
+            key={m.value}
+            icon={m.icon}
+            onSelect={() => {
+              setMode(m.value);
+            }}
+          >
+            {m.label}
+            {m.value === mode ? <Icon as={IconCheck} size="sm" className="ml-auto" /> : null}
+          </MenuItem>
+        ))}
+        <MenuSeparator />
+        <MenuItem icon={IconLogout} danger onSelect={onLogout}>
+          {uk.menu.logout}
         </MenuItem>
-      </Menu>
-    </>
+      </MenuContent>
+    </Menu>
   );
 }

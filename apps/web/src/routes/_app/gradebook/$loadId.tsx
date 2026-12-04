@@ -1,14 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
-import { GradebookScreen } from '../../../features/gradebook/GradebookScreen';
+import { GradebookPage } from '../../../features/gradebook/GradebookPage';
 
-export const Route = createFileRoute('/_app/gradebook/$loadId')({ component: GradebookPage });
+export const Route = createFileRoute('/_app/gradebook/$loadId')({ component: JournalPage });
 
-function GradebookPage() {
+function JournalPage() {
   const { loadId } = Route.useParams();
   const navigate = useNavigate();
   return (
-    <GradebookScreen
+    <GradebookPage
       key={loadId}
       loadId={loadId}
       onPickLoad={(id) => void navigate({ to: '/gradebook/$loadId', params: { loadId: id } })}

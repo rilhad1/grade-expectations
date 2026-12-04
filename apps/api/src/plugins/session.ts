@@ -16,6 +16,8 @@ export interface AuthContext {
   db: TenantClient;
   /** Сьогодні (YYYY-MM-DD, Europe/Kyiv). Джерело часу в сервісах; у тестах підміняється. */
   today: () => string;
+  /** Поточний момент (для кінця пари за розкладом дзвінків); у тестах підміняється. */
+  now: () => Date;
   /** Пристрій, з якого прийшла зміна (для аудиту й синхронізації). */
   deviceId: string;
 }
@@ -23,7 +25,7 @@ export interface AuthContext {
 declare module 'fastify' {
   interface FastifyInstance {
     auth: Auth;
-    clock: { today: () => string };
+    clock: { today: () => string; now: () => Date };
     requireAuth: (request: FastifyRequest) => Promise<AuthContext>;
     /** Контекст користувача поза HTTP-запитом (фонові задачі). */
     contextFor: (userId: string) => Promise<AuthContext>;
@@ -59,6 +61,8 @@ export const sessionPlugin = fp((app: FastifyInstance, opts: { env: Env }) => {
     today: () =>
       opts.env.FAKE_TODAY ??
       new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(new Date()),
+    // З FAKE_TODAY (e2e) час теж фіксований: 10:30 за Києвом, друга пара йде
+    now: () => (opts.env.FAKE_TODAY ? new Date(`${opts.env.FAKE_TODAY}T07:30:00Z`) : new Date()),
   });
 
   type Membership = NonNullable<Awaited<ReturnType<typeof findMembership>>>;
@@ -87,6 +91,7 @@ export const sessionPlugin = fp((app: FastifyInstance, opts: { env: Env }) => {
       roles: membership.roles,
       db: forOrganization(app.prisma, membership.organizationId),
       today: () => app.clock.today(),
+      now: () => app.clock.now(),
       deviceId,
     };
   }

@@ -1,34 +1,29 @@
-import DownloadIcon from '@mui/icons-material/Download';
-import {
-  Alert,
-  Box,
-  Button,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableFooter,
-  TableHead,
-  TableRow,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 
 import { q } from '../../api/queries';
-import { useCurrentSemester } from '../../app/SemesterSwitcher';
+import { useCurrentSemester } from '../../app/useCurrentSemester';
 import { useMe } from '../../app/useMe';
+import { useMediaQuery } from '../../app/useMediaQuery';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Progress,
+  Skeleton,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+} from '../../design-system';
+import { cx } from '../../design-system/cx';
+import { IconAlertTriangle, IconChartBar, IconDownload } from '../../design-system/icons';
 import { uk } from '../../shared/i18n/uk';
-import { EmptyState } from '../../shared/ui/EmptyState';
-import { ErrorAlert } from '../../shared/ui/ErrorAlert';
-import { PageHeader } from '../../shared/ui/PageHeader';
-import { ProgressBar, StatCard } from '../../shared/ui/Stat';
 
 import { hoursCsv, hoursRows, hoursTotals } from './model';
 
 const t = uk.hours;
+const unit = uk.today.hoursUnit;
 
 function download(text: string, fileName: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -39,15 +34,42 @@ function download(text: string, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
+function Stat({
+  label,
+  value,
+  suffix,
+  warn = false,
+}: {
+  label: string;
+  value: string | number;
+  suffix: string;
+  warn?: boolean;
+}) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <span className="text-caption text-ink-muted">{label}</span>
+      <b className={cx('text-title', warn && 'text-warning-fg')}>{value}</b>
+      <span className="text-caption text-ink-muted">{suffix}</span>
+    </Card>
+  );
+}
+
 /** Вичитка годин: план, факт і прогноз за навантаженнями (деканат — усі, викладач — свої). */
 export function HoursScreen() {
-  const { semester } = useCurrentSemester();
+  const { semester, isPending: semestersPending } = useCurrentSemester();
   const { isModerator } = useMe();
-  const theme = useTheme();
-  // Таблиця — на широких екранах, картки — на телефоні (у тестах без matchMedia лишається таблиця)
-  const wide = useMediaQuery(theme.breakpoints.up('md'), { defaultMatches: true, noSsr: true });
+  const wide = useMediaQuery('(min-width: 900px)');
   const loads = useQuery({ ...q.loads(semester?.id ?? ''), enabled: semester !== null });
-  if (!semester) return <Alert severity="info">{uk.gradebook.noSemester}</Alert>;
+
+  if (semestersPending || (semester !== null && loads.isPending))
+    return (
+      <div role="status" aria-label={uk.common.loading} className="flex flex-col gap-12">
+        <Skeleton className="h-32 w-[240px]" />
+        <Skeleton className="h-[96px]" />
+        <Skeleton className="h-[240px]" />
+      </div>
+    );
+  if (!semester) return <EmptyState icon={IconChartBar} title={uk.gradebook.noSemester} />;
 
   const rows = hoursRows(loads.data ?? []);
   const totals = hoursTotals(rows);
@@ -64,171 +86,149 @@ export function HoursScreen() {
   ];
   const worst = [...rows].sort((a, b) => b.deficit - a.deficit)[0];
   const colorOf = new Map((loads.data ?? []).map((l) => [l.id, l.discipline.color]));
+  const pct = totals.planned === 0 ? 0 : Math.round((totals.held / totals.planned) * 100);
 
   return (
-    <>
-      <PageHeader
-        title={t.title}
-        actions={
-          <Button
-            startIcon={<DownloadIcon />}
-            disabled={rows.length === 0}
-            onClick={() => {
-              download(
-                hoursCsv(rows, columns, (kind) => uk.loads.kinds[kind]),
-                `vychytka-${semester.id}.csv`,
-              );
-            }}
-          >
-            {t.exportCsv}
-          </Button>
-        }
-      />
-      <ErrorAlert error={loads.error} />
-      {loads.isSuccess && rows.length === 0 && <EmptyState title={t.empty} />}
-      {rows.length > 0 && (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'repeat(2, minmax(0, 1fr))',
-              md: 'repeat(4, minmax(0, 1fr))',
-            },
-            gap: 1.5,
-            mb: 2,
+    <div className="flex flex-col gap-16">
+      <header className="flex flex-wrap items-center gap-12">
+        <h1 className="m-0 flex-1 text-title">{t.title}</h1>
+        <Button
+          icon={IconDownload}
+          disabled={rows.length === 0}
+          onClick={() => {
+            download(
+              hoursCsv(rows, columns, (kind) => uk.loads.kinds[kind]),
+              `vychytka-${semester.id}.csv`,
+            );
           }}
         >
-          <StatCard label={t.stats.planned} value={totals.planned} suffix={uk.today.hoursUnit} />
-          <StatCard
-            label={t.stats.held}
-            value={totals.held}
-            suffix={`${uk.today.hoursUnit} · ${String(totals.planned === 0 ? 0 : Math.round((totals.held / totals.planned) * 100))}%`}
-          />
-          <StatCard label={t.stats.forecast} value={totals.forecast} suffix={uk.today.hoursUnit} />
-          <StatCard
-            label={t.stats.deficit}
-            value={totals.deficit > 0 ? `−${String(totals.deficit)}` : '0'}
-            suffix={
-              totals.deficit > 0 && worst
-                ? `${uk.today.hoursUnit} · ${worst.discipline}`
-                : uk.today.hoursUnit
-            }
-            tone={totals.deficit > 0 ? 'warn' : 'default'}
-          />
-        </Box>
-      )}
-      {rows.length > 0 && !wide && (
-        <Box
-          component="ul"
-          aria-label={t.title}
-          sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}
-        >
-          {rows.map((r) => (
-            <Paper key={r.loadId} component="li" variant="outlined" sx={{ p: 1.75 }}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1 }}>
-                <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>
-                  {r.discipline} · {r.group}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {uk.loads.kinds[r.kind]}
-                </Typography>
-              </Box>
-              <ProgressBar
-                value={r.planned === 0 ? 0 : r.held / r.planned}
-                color={colorOf.get(r.loadId)}
-                label={`${r.discipline} · ${r.group}`}
-              />
-              <Box
-                className="tnum"
-                sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, mt: 1, fontSize: 14 }}
-              >
-                <span>
-                  {t.columns.held} <b>{r.held}</b> {uk.loads.hoursOf} <b>{r.planned}</b>
-                </span>
-                <span>
-                  {t.columns.forecast} <b>{r.forecast}</b>
-                </span>
-                {r.deficit > 0 && (
-                  <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>
-                    {uk.loads.deficit} {r.deficit}
-                  </Box>
-                )}
-                {isModerator && r.teacher && (
-                  <Box component="span" sx={{ color: 'ge.text3' }}>
-                    {r.teacher}
-                  </Box>
-                )}
-              </Box>
-            </Paper>
-          ))}
-          <Paper component="li" variant="outlined" sx={{ p: 1.75, bgcolor: 'ge.surface2' }}>
-            <Typography className="tnum" sx={{ fontWeight: 600 }}>
-              {t.total}: {totals.held} {uk.loads.hoursOf} {totals.planned} {uk.today.hoursUnit}
-              {totals.deficit > 0 ? ` · ${uk.loads.deficit} ${String(totals.deficit)}` : ''}
-            </Typography>
-          </Paper>
-        </Box>
-      )}
-      {rows.length > 0 && wide && (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small" aria-label={t.title}>
-            <TableHead>
-              <TableRow>
-                {[...columns, t.columns.progress].map((c, i) =>
-                  i === 0 && !isModerator ? null : (
-                    <TableCell key={c} align={i >= 4 ? 'right' : 'left'}>
-                      {c}
-                    </TableCell>
-                  ),
-                )}
-              </TableRow>
-            </TableHead>
-            <TableBody>
+          {t.exportCsv}
+        </Button>
+      </header>
+      {rows.length === 0 ? (
+        <EmptyState icon={IconChartBar} title={t.empty} />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-12 md:grid-cols-4">
+            <Stat label={t.stats.planned} value={totals.planned} suffix={unit} />
+            <Stat label={t.stats.held} value={totals.held} suffix={`${unit} · ${String(pct)}%`} />
+            <Stat label={t.stats.forecast} value={totals.forecast} suffix={unit} />
+            <Stat
+              label={t.stats.deficit}
+              value={totals.deficit > 0 ? `−${String(totals.deficit)}` : '0'}
+              suffix={totals.deficit > 0 && worst ? `${unit} · ${worst.discipline}` : unit}
+              warn={totals.deficit > 0}
+            />
+          </div>
+          {wide ? (
+            <TableWrap>
+              <Table aria-label={t.title}>
+                <thead>
+                  <tr>
+                    {isModerator ? <Th className="text-left">{t.columns.teacher}</Th> : null}
+                    <Th className="text-left">{t.columns.discipline}</Th>
+                    <Th className="text-left">{t.columns.group}</Th>
+                    <Th className="text-left">{t.columns.kind}</Th>
+                    <Th>{t.columns.planned}</Th>
+                    <Th>{t.columns.held}</Th>
+                    <Th>{t.columns.forecast}</Th>
+                    <Th>{t.columns.deficit}</Th>
+                    <Th>{t.columns.extraPairs}</Th>
+                    <Th className="min-w-[140px]">{t.columns.progress}</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.loadId}>
+                      {isModerator ? <Td className="text-left">{r.teacher}</Td> : null}
+                      <Td className="text-left">{r.discipline}</Td>
+                      <Td className="text-left">{r.group}</Td>
+                      <Td className="text-left">{uk.loads.kinds[r.kind]}</Td>
+                      <Td>{r.planned}</Td>
+                      <Td>{r.held}</Td>
+                      <Td>{r.forecast}</Td>
+                      <Td className={cx(r.deficit > 0 && 'font-bold text-warning-fg')}>
+                        {r.deficit > 0 ? (
+                          <IconAlertTriangle size={14} aria-hidden className="mr-4 align-middle" />
+                        ) : null}
+                        {r.deficit}
+                      </Td>
+                      <Td>{r.extraPairs}</Td>
+                      <Td>
+                        <Progress
+                          value={r.planned === 0 ? 0 : (r.held / r.planned) * 100}
+                          label={`${r.discipline} · ${r.group}`}
+                        />
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <Td className="text-left font-bold" colSpan={isModerator ? 4 : 3}>
+                      {t.total}
+                    </Td>
+                    <Td className="font-bold">{totals.planned}</Td>
+                    <Td className="font-bold">{totals.held}</Td>
+                    <Td className="font-bold">{totals.forecast}</Td>
+                    <Td className="font-bold">{totals.deficit}</Td>
+                    <Td className="font-bold">{totals.extraPairs}</Td>
+                    <Td />
+                  </tr>
+                </tfoot>
+              </Table>
+            </TableWrap>
+          ) : (
+            <ul aria-label={t.title} className="m-0 flex list-none flex-col gap-8 p-0">
               {rows.map((r) => (
-                <TableRow key={r.loadId} hover>
-                  {isModerator && <TableCell>{r.teacher}</TableCell>}
-                  <TableCell>{r.discipline}</TableCell>
-                  <TableCell>{r.group}</TableCell>
-                  <TableCell>{uk.loads.kinds[r.kind]}</TableCell>
-                  <TableCell align="right">{r.planned}</TableCell>
-                  <TableCell align="right">{r.held}</TableCell>
-                  <TableCell align="right">{r.forecast}</TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{
-                      color: r.deficit > 0 ? 'error.main' : undefined,
-                      fontWeight: r.deficit > 0 ? 600 : undefined,
-                    }}
-                  >
-                    {r.deficit}
-                  </TableCell>
-                  <TableCell align="right">{r.extraPairs}</TableCell>
-                  <TableCell sx={{ width: 120 }}>
-                    <ProgressBar
-                      value={r.planned === 0 ? 0 : r.held / r.planned}
-                      color={colorOf.get(r.loadId)}
+                <li key={r.loadId}>
+                  <Card className="flex flex-col gap-8">
+                    <div className="flex items-baseline gap-8">
+                      <span
+                        aria-hidden
+                        className="inline-block h-[10px] w-[10px] shrink-0 rounded-full"
+                        style={{ background: colorOf.get(r.loadId) }}
+                      />
+                      <b className="min-w-0 flex-1 truncate text-body-sm">
+                        {r.discipline} · {r.group}
+                      </b>
+                      <span className="text-caption text-ink-muted">{uk.loads.kinds[r.kind]}</span>
+                    </div>
+                    <Progress
+                      value={r.planned === 0 ? 0 : (r.held / r.planned) * 100}
                       label={`${r.discipline} · ${r.group}`}
                     />
-                  </TableCell>
-                </TableRow>
+                    <div className="flex flex-wrap items-center gap-x-12 gap-y-4 text-body-sm">
+                      <span>
+                        {t.columns.held} <b>{r.held}</b> {uk.loads.hoursOf} <b>{r.planned}</b>
+                      </span>
+                      <span>
+                        {t.columns.forecast} <b>{r.forecast}</b>
+                      </span>
+                      {r.deficit > 0 ? (
+                        <Badge tone="warning" icon={IconAlertTriangle}>
+                          {uk.loads.deficit} {r.deficit}
+                        </Badge>
+                      ) : null}
+                      {isModerator && r.teacher ? (
+                        <span className="text-ink-muted">{r.teacher}</span>
+                      ) : null}
+                    </div>
+                  </Card>
+                </li>
               ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell colSpan={isModerator ? 4 : 3} sx={{ fontWeight: 600 }}>
-                  {t.total}
-                </TableCell>
-                <TableCell align="right">{totals.planned}</TableCell>
-                <TableCell align="right">{totals.held}</TableCell>
-                <TableCell align="right">{totals.forecast}</TableCell>
-                <TableCell align="right">{totals.deficit}</TableCell>
-                <TableCell align="right">{totals.extraPairs}</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </TableContainer>
+              <li>
+                <Card className="bg-surface-sunken">
+                  <b className="text-body-sm">
+                    {t.total}: {totals.held} {uk.loads.hoursOf} {totals.planned} {unit}
+                    {totals.deficit > 0 ? ` · ${uk.loads.deficit} ${String(totals.deficit)}` : ''}
+                  </b>
+                </Card>
+              </li>
+            </ul>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }

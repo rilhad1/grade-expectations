@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Divider, Stack, TextField, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { authClient } from '../../api/authClient';
+import { Button, EmptyState, Field, Input } from '../../design-system';
 import { uk } from '../../shared/i18n/uk';
 
 const loginSchema = z.object({
@@ -42,54 +42,51 @@ export function LoginForm({
   });
 
   return (
-    <Stack component="form" spacing={2.5} onSubmit={(e) => void submit(e)} noValidate>
-      <Typography variant="h5" component="h1" sx={{ fontSize: 26, lineHeight: '34px' }}>
-        {uk.login.title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {uk.login.subtitle}
-      </Typography>
+    <form
+      onSubmit={(e) => {
+        void submit(e);
+      }}
+      noValidate
+      className="flex flex-col gap-16"
+    >
+      <h1 className="m-0 text-title">{uk.login.title}</h1>
+      <p className="m-0 text-body-sm text-ink-muted">{uk.login.subtitle}</p>
 
-      {googleEnabled && (
+      {googleEnabled ? (
         <>
           <Button
-            variant="outlined"
-            size="large"
+            size="touch"
             onClick={() => {
               void authClient.signIn.social({ provider: 'google', callbackURL: '/' });
             }}
           >
             {uk.login.google}
           </Button>
-          <Divider>{uk.login.or}</Divider>
+          <p className="m-0 text-center text-caption text-ink-muted">{uk.login.or}</p>
         </>
-      )}
+      ) : null}
 
-      {error !== null && <Alert severity="error">{error}</Alert>}
+      {error !== null ? <EmptyState tone="error" title={error} /> : null}
 
-      <TextField
+      <Field
         label={uk.login.email}
-        type="email"
-        autoComplete="username"
-        error={errors.email !== undefined}
-        helperText={errors.email?.message}
-        {...register('email')}
-      />
-      <TextField
+        {...(errors.email ? { error: errors.email.message ?? '' } : {})}
+      >
+        {(c) => <Input type="email" autoComplete="username" {...c} {...register('email')} />}
+      </Field>
+      <Field
         label={uk.login.password}
-        type="password"
-        autoComplete="current-password"
-        error={errors.password !== undefined}
-        helperText={errors.password?.message}
-        {...register('password')}
-      />
-      <Button type="submit" variant="contained" size="large" disabled={isSubmitting}>
+        {...(errors.password ? { error: errors.password.message ?? '' } : {})}
+      >
+        {(c) => (
+          <Input type="password" autoComplete="current-password" {...c} {...register('password')} />
+        )}
+      </Field>
+      <Button type="submit" variant="primary" size="touch" loading={isSubmitting}>
         {isSubmitting ? uk.login.submitting : uk.login.submit}
       </Button>
 
-      <Typography variant="caption" color="text.secondary">
-        {uk.login.noSignUp}
-      </Typography>
-    </Stack>
+      <p className="m-0 text-caption text-ink-muted">{uk.login.noSignUp}</p>
+    </form>
   );
 }
