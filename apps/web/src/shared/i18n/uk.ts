@@ -388,6 +388,7 @@ export const uk = {
     parity: { EVERY: 'Щотижня', TOP: 'Верхній тиждень', BOTTOM: 'Нижній тиждень' },
     pairLabel: 'пара',
     conflicts: 'Конфлікти',
+    conflictMark: 'конфлікт',
     noConflicts: 'Конфліктів немає',
     conflictTypes: {
       TEACHER_BUSY: 'Викладач зайнятий',

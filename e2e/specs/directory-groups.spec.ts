@@ -68,3 +68,22 @@ test.describe('Деканат: семестри', () => {
     await wizard.getByRole('button', { name: 'Закрити' }).click();
   });
 });
+
+test.describe('Деканат: конструктор розкладу', () => {
+  test('чернетка: панель навантажень, сітка, конфлікти; відкидання чернетки', async ({ page }) => {
+    await login(page, users.dekanat);
+    await page.goto('/admin/schedule-builder');
+    await expect(page.getByRole('heading', { name: 'Конструктор розкладу' })).toBeVisible();
+    await page.getByRole('radio', { name: 'За викладачем' }).click();
+    await page.getByRole('radio', { name: 'За групою' }).click();
+    await page.getByRole('button', { name: 'Створити чернетку для редагування' }).click();
+    await expect(page.getByRole('region', { name: 'Навантаження' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Конфлікти/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Пн, 1 пара, щотижня' })).toBeVisible();
+    await page.getByRole('button', { name: 'Відкинути чернетку' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Відкинути чернетку' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Створити чернетку для редагування' }),
+    ).toBeVisible();
+  });
+});
