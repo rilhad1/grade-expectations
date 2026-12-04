@@ -52,7 +52,9 @@ export function Card({
   return (
     <div
       className={cx(
-        'rounded-lg border bg-surface p-16 font-sans text-body text-ink',
+        'rounded-lg border bg-surface font-sans text-body text-ink',
+        // Власний відступ у className замінює типовий (клас не змагається з p-16)
+        !/(^|\s)!?p-/.test(className ?? '') && 'p-16',
         selected
           ? 'border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--accent)]'
           : 'border-border',

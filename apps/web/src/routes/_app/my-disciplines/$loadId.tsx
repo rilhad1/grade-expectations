@@ -1,8 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { PagePlaceholder } from '../../../app/PagePlaceholder';
-import { uk } from '../../../shared/i18n/uk';
+import { DisciplinePage } from '../../../features/disciplines/DisciplinePage';
 
-export const Route = createFileRoute('/_app/my-disciplines/$loadId')({
-  component: () => <PagePlaceholder title={uk.nav.myDisciplines} />,
-});
+export const Route = createFileRoute('/_app/my-disciplines/$loadId')({ component: Page });
+
+function Page() {
+  const { loadId } = Route.useParams();
+  return <DisciplinePage key={loadId} loadId={loadId} />;
+}
