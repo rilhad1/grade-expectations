@@ -154,7 +154,9 @@ export function RoomsTab() {
                 <Th className="text-left">{r.name}</Th>
                 <Th>{r.capacity}</Th>
                 <Th className="text-left">{r.kind}</Th>
-                <Th className="w-[1%]">{uk.common.actions}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -163,7 +165,7 @@ export function RoomsTab() {
                   <Td className="text-left">{x.name}</Td>
                   <Td>{x.capacity ?? uk.common.none}</Td>
                   <Td className="text-left">{x.kind ?? uk.common.none}</Td>
-                  <Td>
+                  <Td stickyEnd>
                     <span className="flex justify-end gap-4">
                       <Button
                         size="dense"
@@ -174,7 +176,7 @@ export function RoomsTab() {
                           setDialog(x);
                         }}
                       >
-                        {uk.common.edit}
+                        <span className="max-sm:sr-only">{uk.common.edit}</span>
                       </Button>
                       <Button
                         size="dense"
@@ -185,7 +187,7 @@ export function RoomsTab() {
                           setRemoving(x);
                         }}
                       >
-                        {uk.common.delete}
+                        <span className="max-sm:sr-only">{uk.common.delete}</span>
                       </Button>
                     </span>
                   </Td>

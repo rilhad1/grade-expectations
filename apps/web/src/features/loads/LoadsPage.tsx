@@ -170,7 +170,9 @@ export function LoadsPage() {
                 <Th className="text-left">{l.teacher}</Th>
                 <Th className="text-left">{l.controlForm}</Th>
                 <Th className="text-left">{l.hours}</Th>
-                <Th className="w-[1%]">{uk.common.actions}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -226,7 +228,7 @@ export function LoadsPage() {
                   <Td className="text-left">
                     <HoursCell load={x} />
                   </Td>
-                  <Td>
+                  <Td stickyEnd>
                     <span className="flex justify-end gap-4">
                       <Button
                         size="dense"
@@ -238,7 +240,7 @@ export function LoadsPage() {
                           setDialog(x);
                         }}
                       >
-                        {uk.common.edit}
+                        <span className="max-sm:sr-only">{uk.common.edit}</span>
                       </Button>
                       <Button
                         size="dense"
@@ -250,7 +252,7 @@ export function LoadsPage() {
                           setRemoving(x);
                         }}
                       >
-                        {uk.common.delete}
+                        <span className="max-sm:sr-only">{uk.common.delete}</span>
                       </Button>
                     </span>
                   </Td>

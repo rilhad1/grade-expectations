@@ -96,7 +96,9 @@ export function GroupDetail({ groupId }: { groupId: string }) {
                 <Th className="w-[48px]">№</Th>
                 <Th className="text-left">{g.students}</Th>
                 <Th className="text-left">{g.status}</Th>
-                <Th className="w-[1%]">{uk.common.actions}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -122,7 +124,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
                       ))}
                     </Select>
                   </Td>
-                  <Td>
+                  <Td stickyEnd>
                     <Button
                       size="dense"
                       variant="ghost"
@@ -132,7 +134,7 @@ export function GroupDetail({ groupId }: { groupId: string }) {
                         setEditStudent(e.student);
                       }}
                     >
-                      {uk.common.edit}
+                      <span className="max-sm:sr-only">{uk.common.edit}</span>
                     </Button>
                   </Td>
                 </tr>

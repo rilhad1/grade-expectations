@@ -60,7 +60,7 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
 }
 
 export const CONTROL =
-  'w-full min-h-control-default rounded-md border border-border-control bg-surface px-12 font-sans text-body text-ink ' +
+  'w-full min-w-0 min-h-control-default rounded-md border border-border-control bg-surface px-12 font-sans text-body text-ink ' +
   'placeholder:text-ink-muted hover:border-accent focus-visible:outline-none focus-visible:shadow-focus ' +
   'disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-sunken disabled:text-ink-disabled ' +
   'aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger-fg';

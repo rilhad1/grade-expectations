@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { q } from '../../api/queries';
 import { useCurrentSemester } from '../../app/useCurrentSemester';
@@ -20,6 +20,7 @@ export function GroupsPage() {
   const [pickedYear, setPickedYear] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const yearList = years.data ?? [];
   // Рік за замовчуванням — рік обраного в шапці семестру
@@ -80,6 +81,12 @@ export function GroupsPage() {
                 aria-current={gr.id === selected ? 'true' : undefined}
                 onClick={() => {
                   setSelected(gr.id);
+                  // На телефоні склад групи під списком: прокручуємо до нього
+                  if (!window.matchMedia('(min-width: 1024px)').matches) {
+                    requestAnimationFrame(() => {
+                      detailRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    });
+                  }
                 }}
                 className={cx(
                   'flex min-h-control cursor-pointer items-center gap-8 rounded-md border border-solid px-12 text-left font-sans text-body focus-visible:outline-none focus-visible:shadow-focus',
@@ -95,7 +102,7 @@ export function GroupsPage() {
               </button>
             ))}
           </nav>
-          <div className="min-w-0 w-full flex-1">
+          <div ref={detailRef} className="min-w-0 w-full flex-1 scroll-mt-16">
             {selected ? (
               <GroupDetail key={selected} groupId={selected} />
             ) : (

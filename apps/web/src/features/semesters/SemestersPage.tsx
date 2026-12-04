@@ -108,7 +108,7 @@ export function SemestersPage() {
                             setEditing(s);
                           }}
                         >
-                          {uk.common.edit}
+                          <span className="max-sm:sr-only">{uk.common.edit}</span>
                         </Button>
                       ) : null}
                       {s.status === 'DRAFT' ? (

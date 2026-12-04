@@ -223,7 +223,9 @@ export function UsersTab() {
                 <Th className="text-left">{u.fullName}</Th>
                 <Th className="text-left">{u.email}</Th>
                 <Th className="text-left">{u.roles}</Th>
-                <Th className="w-[1%]">{uk.common.actions}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -240,7 +242,7 @@ export function UsersTab() {
                       ))}
                     </span>
                   </Td>
-                  <Td>
+                  <Td stickyEnd>
                     <Button
                       size="dense"
                       variant="ghost"
@@ -250,7 +252,7 @@ export function UsersTab() {
                         setEditing(x);
                       }}
                     >
-                      {uk.common.edit}
+                      <span className="max-sm:sr-only">{uk.common.edit}</span>
                     </Button>
                   </Td>
                 </tr>

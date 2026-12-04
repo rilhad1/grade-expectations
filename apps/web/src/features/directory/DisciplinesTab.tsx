@@ -205,7 +205,9 @@ export function DisciplinesTab() {
                 <Th className="text-left">{d.title}</Th>
                 <Th className="text-left">{d.shortTitle}</Th>
                 <Th className="text-left">{d.scale}</Th>
-                <Th className="w-[1%]">{uk.common.actions}</Th>
+                <Th stickyEnd className="w-[1%]">
+                  {uk.common.actions}
+                </Th>
               </tr>
             </thead>
             <tbody>
@@ -221,7 +223,7 @@ export function DisciplinesTab() {
                   </Td>
                   <Td className="text-left">{x.shortTitle}</Td>
                   <Td className="text-left">{d.scales[x.defaultScale]}</Td>
-                  <Td>
+                  <Td stickyEnd>
                     <span className="flex justify-end gap-4">
                       <Button
                         size="dense"
@@ -232,7 +234,7 @@ export function DisciplinesTab() {
                           setDialog(x);
                         }}
                       >
-                        {uk.common.edit}
+                        <span className="max-sm:sr-only">{uk.common.edit}</span>
                       </Button>
                       <Button
                         size="dense"
@@ -243,7 +245,7 @@ export function DisciplinesTab() {
                           setRemoving(x);
                         }}
                       >
-                        {uk.common.delete}
+                        <span className="max-sm:sr-only">{uk.common.delete}</span>
                       </Button>
                     </span>
                   </Td>
