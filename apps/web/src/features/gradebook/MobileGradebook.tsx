@@ -152,27 +152,30 @@ export function MobileGradebook({
                   aria-label={`Відмітка: ${studentName(s)}`}
                   className="flex flex-1 gap-4"
                 >
-                  {BUTTONS.map((b) => (
-                    <button
-                      key={b.status}
-                      type="button"
-                      aria-pressed={
-                        state === ACTIVE_STATE[b.status] ||
-                        (b.status === 'ABSENT' && state === 'auto')
-                      }
-                      aria-label={b.name}
-                      onClick={() => {
-                        onAttendance(s, lesson, b.status);
-                      }}
-                      className={cx(
-                        'h-touch-min min-w-touch-min flex-1 cursor-pointer rounded-md border-1.5 border-border-control bg-surface font-sans text-mobile-body font-bold text-ink',
-                        'focus-visible:outline-none focus-visible:shadow-focus',
-                        state === ACTIVE_STATE[b.status] && cx('border-transparent', b.on),
-                      )}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
+                  {BUTTONS.map((b) => {
+                    // Авто-«н» (ADR-032) виглядає як «н»: підсвічуємо кнопку так само
+                    const active =
+                      state === ACTIVE_STATE[b.status] ||
+                      (b.status === 'ABSENT' && state === 'auto');
+                    return (
+                      <button
+                        key={b.status}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={b.name}
+                        onClick={() => {
+                          onAttendance(s, lesson, b.status);
+                        }}
+                        className={cx(
+                          'h-touch-min min-w-touch-min flex-1 cursor-pointer rounded-md border-1.5 border-border-control bg-surface font-sans text-mobile-body font-bold text-ink',
+                          'focus-visible:outline-none focus-visible:shadow-focus',
+                          active && cx('border-transparent', b.on),
+                        )}
+                      >
+                        {b.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 <GradeField
                   key={`${lesson.id}:${grade?.id ?? ''}:${String(grade?.value ?? '')}`}
