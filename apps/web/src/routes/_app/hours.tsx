@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { PagePlaceholder } from '../../app/PagePlaceholder';
-import { uk } from '../../shared/i18n/uk';
+import { HoursScreen } from '../../features/hours/HoursScreen';
 
-export const Route = createFileRoute('/_app/hours')({
-  component: () => <PagePlaceholder title={uk.nav.hours} />,
-});
+export const Route = createFileRoute('/_app/hours')({ component: HoursScreen });

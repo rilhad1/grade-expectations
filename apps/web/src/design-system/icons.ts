@@ -21,6 +21,7 @@ export {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconCopy,
   IconCircleCheck,
   IconClock,
   IconCloudOff,
