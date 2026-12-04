@@ -8,6 +8,7 @@ export {
   IconArrowsExchange,
   IconBan,
   IconBook2,
+  IconBuilding,
   IconBooks,
   IconBriefcase,
   IconCalendarEvent,
