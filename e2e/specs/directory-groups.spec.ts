@@ -47,3 +47,24 @@ test.describe('Деканат: навантаження', () => {
     await expect(page.getByRole('dialog', { name: 'Додати навантаження' })).toBeVisible();
   });
 });
+
+test.describe('Деканат: семестри', () => {
+  test('список семестрів, форма редагування й майстер', async ({ page }) => {
+    await login(page, users.dekanat);
+    await page.goto('/admin/semesters');
+    await expect(page.getByRole('row').nth(1)).toBeVisible();
+    await page
+      .getByRole('button', { name: /^Редагувати:/ })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Редагувати семестр' });
+    await expect(dialog.getByLabel('Початок', { exact: true }).first()).toHaveValue(
+      /\d{4}-\d{2}-\d{2}/,
+    );
+    await dialog.getByRole('button', { name: 'Скасувати' }).click();
+    await page.getByRole('button', { name: 'Новий семестр' }).click();
+    const wizard = page.getByRole('dialog', { name: 'Новий семестр' });
+    await expect(wizard.getByRole('listitem').first()).toHaveAttribute('aria-current', 'step');
+    await wizard.getByRole('button', { name: 'Закрити' }).click();
+  });
+});

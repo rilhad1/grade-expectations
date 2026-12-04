@@ -391,7 +391,7 @@ export function ImportDialog({ groupId, onClose }: { groupId: string; onClose: (
 
   return (
     <Dialog open onOpenChange={useClose(onClose)}>
-      <DialogContent title={g.import} className="max-w-[720px]">
+      <DialogContent title={g.import} wide>
         <p className="m-0 text-body-sm text-ink-muted">{g.importHint}</p>
         <Field label={g.import} className="mt-12">
           {(c) => (

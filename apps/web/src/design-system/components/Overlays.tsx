@@ -24,17 +24,22 @@ export function DialogContent({
   description,
   children,
   className,
+  wide = false,
   ...rest
 }: Omit<ComponentProps<typeof DialogPrimitive.Content>, 'title'> & {
   title: string;
   description?: string;
+  /** Широкий діалог (форми з таблицями, майстри). */
+  wide?: boolean;
 }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-dialog bg-overlay" />
       <DialogPrimitive.Content
         className={cx(
-          'fixed left-1/2 top-1/2 z-dialog flex w-dialog max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-16',
+          'fixed left-1/2 top-1/2 z-dialog flex max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] overflow-y-auto',
+          wide ? 'w-[760px]' : 'w-dialog',
+          ' -translate-x-1/2 -translate-y-1/2 flex-col gap-16',
           'rounded-xl bg-surface p-24 font-sans text-body text-ink shadow-lg focus-visible:outline-none',
           className,
         )}
