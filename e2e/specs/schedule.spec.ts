@@ -9,7 +9,7 @@ test.describe('«Розклад» викладача', () => {
     await expect(page).toHaveURL(/\/schedule$/);
     await expect(page.getByRole('heading', { name: 'Розклад', exact: true })).toBeVisible();
 
-    // Наступний тиждень: заняття ще заплановані
+    // Наступний тиждень: заняття ще заплановані (сценарій погодження бере останню картку, тут перша)
     await page.getByRole('button', { name: 'Наступний тиждень' }).click();
     const tile = page.getByRole('main').locator('button[aria-label]:has(span)').first();
     await tile.click();
