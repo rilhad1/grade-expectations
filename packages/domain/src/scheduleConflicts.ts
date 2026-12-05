@@ -2,7 +2,15 @@ import type { IsoDate, SlotParity } from '@ge/shared';
 
 import type { LoadInput, ScheduleSlotInput } from './types.js';
 
-export type ConflictType = 'TEACHER_BUSY' | 'ROOM_BUSY' | 'GROUP_BUSY' | 'HOURS_EXCEEDED';
+export type ConflictType =
+  | 'TEACHER_BUSY'
+  | 'ROOM_BUSY'
+  | 'GROUP_BUSY'
+  | 'HOURS_EXCEEDED'
+  /** Слоти груп одного потоку не збігаються (блокує публікацію). */
+  | 'STREAM_SLOT_MISMATCH'
+  /** Група потоку без слотів, коли інші розставлені (лише попередження). */
+  | 'STREAM_SLOT_MISSING';
 
 export interface ScheduleConflict {
   type: ConflictType;

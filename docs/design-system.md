@@ -19,16 +19,18 @@
 ## Токени
 
 - **Відступи за пікселями:** `p-8` = 8px, `gap-12` = 12px (шкала 2, 4, 6, 8, 12, 16, 20, 24…).
-- **Кольори (семантичні):** `bg`, `surface`, `surface-sunken`, `surface-zebra`, `border` (декор), `border-control` (межі керованих елементів, ≥3:1), `ink`, `ink-muted`, `ink-disabled`, `accent` (+ `-hover`, `-soft`, `-ink`), `on-accent`, `focus`, пари `success/warn/danger/info-bg|fg`. Користуватись іменами, не hex.
+- **Кольори (семантичні):** `bg`, `surface`, `surface-sunken`, `surface-zebra`, `border` (декор), `border-control` (межі керованих елементів, ≥3:1), `ink`, `ink-muted`, `ink-disabled`, `accent` (+ `-hover`, `-soft`, `-ink`), `on-accent`, `focus`, пари `success/warning/danger/info-bg|fg`, `danger-solid` + `on-danger` (небезпечна кнопка), `overlay` (підкладка діалогу). Предметні псевдоніми: `att-present/absent/excused/late-bg|fg`, `att-unmarked-fg` (відвідуваність), `grade-low/mid/high-bg|fg` (рівень оцінки), `sync-synced/pending/offline/conflict`. Користуватись іменами, не hex.
 - **Типографіка:** шрифт Nunito Sans; стилі `display`, `title`, `heading`, `subheading`, тіло, підписи (див. `tokens.json` → `type`).
 - **Радіуси:** `sm` 6 (клітинки, чипи), `md` 10 (поля, кнопки), `lg` 14 (картки, таблиці), `xl` 20 (діалоги), `pill`.
-- **Висоти контролів:** `control-dense` 28 (таблиці на ноутбуці), `control-default` 36 (форми), `control-touch` 48 (телефон, ціль дотику ≥44).
-- **Рух:** `dur-fast` 90 / `dur-base` 160 / `dur-slow` 240 мс; за `prefers-reduced-motion` тривалості 0.
+- **Висоти контролів:** `control-dense` 28 (таблиці на ноутбуці), `control-default` 36 (форми), `control-touch` 48 (телефон), `touch-min` 44 (мінімальна ціль дотику).
+- **Розміри каркаса:** `row-dense` 32 / `row-default` 40, `cell-w` 48 / `cell-w-work` 64, `name-col-w` 220, `header-h` 56, `sidebar-w` 232 / `sidebar-w-mini` 64, `panel-w` 380, `dialog-w` 480, `tabbar-h` 64, `icon-sm/md/lg` 16/20/24.
+- **Тіні:** `shadow-sm` (липка шапка), `shadow-md` (меню, тости), `shadow-lg` (діалоги), `shadow-focus` (кільце фокуса).
+- **Рух:** `dur-fast` 90 / `dur-base` 160 / `dur-slow` 240 мс, `ease-out`, `ease-in-out`. Глобального правила для `prefers-reduced-motion` немає (токени не змінюються): кожен компонент сам додає `motion-reduce:transition-none` / `motion-reduce:animate-none`; новий компонент з анімацією додає їх теж.
 - **z-index:** sticky 10, header 20, drawer 30, dialog 40, popover 50, toast 60.
 
 ## Компоненти
 
-`Button` (варіанти `primary | secondary | ghost | danger`, розміри `dense | default | touch`, `iconOnly`, `loading`, `icon`; `asChild` немає, для переходів `useNavigate`), `Field` (render-prop `{(c) => <Input {...c} />}`) з `Input`/`Select`/`Textarea`, `Checkbox`, `Switch`, `SegmentedControl`, `Tabs*`, `GroupSwitcher`, `Badge`, `Card` (`p-*` у className прибирає типовий padding), `Progress`, `Skeleton`, `EmptyState`, `Kbd`, `Dialog`/`DialogContent` (`title`, `description`, `wide`)/`DialogFooter`/`DialogClose`, `ConfirmDialog`, `Menu*`, `Tooltip`, `Toast*`, `Table`/`TableWrap`/`Th`/`Td` (`stickyEnd` для закріпленої правої колонки), `SyncStatus`, `FilterToggle`; журнальні: `AttendanceChip`, `AttendanceButtons`, `GradeChip`, `JournalCell`.
+`Button` (варіанти `primary | secondary | ghost | danger`, розміри `dense | default | touch`, `iconOnly`, `loading`, `icon`; `asChild` немає, для переходів `useNavigate`), `Field` (render-prop `{(c) => <Input {...c} />}`) з `Input`/`Select`/`Textarea`, `Checkbox`, `Switch`, `SegmentedControl`, `Tabs*`, `GroupSwitcher`, `Badge`, `Card` (`p-*` у className прибирає типовий padding), `Progress`, `Skeleton`, `EmptyState`, `Kbd`, `Dialog`/`DialogContent` (`title`, `description`, `wide`)/`DialogFooter`/`DialogClose`, `DialogTrigger`, `ConfirmDialog`, `Menu`/`MenuTrigger`/`MenuContent`/`MenuItem`/`MenuLabel`/`MenuSeparator`, `Tooltip` + `TooltipProvider`, `Toast`/`ToastProvider`/`ToastViewport`, `Icon`, `Table`/`TableWrap`/`Th`/`Td` (`sticky` перша колонка, `stickyEnd` закріплена права, `groupEnd` товста межа між блоками, `today` лінія сьогоднішньої колонки), `SyncStatus` + `syncLabel`, `FilterToggle`; журнальні: `AttendanceChip`, `AttendanceButtons`, `GradeChip`, `JournalCell`; дані `ATTENDANCE_META`, `gradeLevel` (`attendance.ts`); іконки простором імен `icons`; утиліта класів `cx.ts`.
 
 ## Правила
 

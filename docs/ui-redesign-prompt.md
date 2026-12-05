@@ -1,5 +1,7 @@
 # Промпт для Claude Code: редизайн UI Grade Expectations
 
+> **Історичний документ** (промпт фази редизайну на MUI 7, листопад 2026). Виконаний і замінений ADR-031: `theme.ts`, `shared/ui`, `@mui/icons-material`, шрифт Golos і папку `design/` видалено; тема зараз `app/themeStore.ts` + `design-system/tokens.json` (темна тема є), іконки Tabler, шрифт Nunito Sans; журнал без TanStack Table/Virtual. Не використовувати як інструкцію. Актуальний стан: `docs/design-system.md`, `docs/specs/README.md`, `docs/DECISIONS.md`.
+
 > Як користуватися: відкрийте Claude Code в корені репозиторію, покладіть експорт із Claude Design у `design/` (`README.md`, `tokens.json`, `artboards/*.dc.html`, за наявності `screens/*.png`) і вставте текст нижче (від рядка «Ти — …») як перше повідомлення. Робота розбита на фази з зупинками: після кожної фази Claude Code звітує й чекає вашого «далі».
 
 ---

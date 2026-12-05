@@ -11,7 +11,7 @@ import type { Prisma } from '@prisma/client';
 import { conflict, notFound, unprocessable } from '../../errors.js';
 import { definedOnly, isoOf, newId, pageArgs, toPage } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
-import { assertScaleUnlocked, findJournalLoad } from '../journal/gradebook.js';
+import { assertScaleUnlocked, findJournalLoad, gradingRulesTargets } from '../journal/gradebook.js';
 import { semesterScope } from '../semesters/repo.js';
 
 const loadScope = (organizationId: string) =>
@@ -196,8 +196,12 @@ export async function updateLoad(
   if (input.teacherId !== undefined) await requireTeacher(ctx, input.teacherId);
 
   const { version, gradingRules, ...rest } = input;
-  if (gradingRules !== undefined)
-    await assertScaleUnlocked(ctx, await findJournalLoad(ctx, id), gradingRules.scale);
+  // Правила спільні для всіх споріднених навантажень (деканат пише в усі, незалежно від викладача)
+  const rulesTargets =
+    gradingRules === undefined
+      ? []
+      : await gradingRulesTargets(ctx, await findJournalLoad(ctx, id), 'all');
+  if (gradingRules !== undefined) await assertScaleUnlocked(ctx, rulesTargets, gradingRules.scale);
   await ctx.db.$transaction(async (tx) => {
     const { count } = await tx.teachingLoad.updateMany({
       where: { id, version, deletedAt: null },
@@ -209,6 +213,12 @@ export async function updateLoad(
     });
     if (count === 0)
       throw conflict('VERSION_CONFLICT', 'Навантаження змінено на іншому пристрої; оновіть дані');
+    if (gradingRules !== undefined)
+      for (const sibling of rulesTargets.filter((l) => l.id !== id))
+        await tx.teachingLoad.update({
+          where: { id: sibling.id },
+          data: { gradingRules, version: { increment: 1 } },
+        });
 
     // Нового викладача отримують лише майбутні непроведені заняття; проведені лишаються за тим, хто їх вів
     if (input.teacherId !== undefined && input.teacherId !== current.teacherId) {

@@ -3,9 +3,10 @@ import { uuidv7, type GradingRules, type LoadDto, type TopicPlanDto } from '@ge/
 import { conflict } from '../../errors.js';
 import { isoOf } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
-import { assertScaleUnlocked, findJournalLoad } from '../journal/gradebook.js';
+import { assertScaleUnlocked, findJournalLoad, gradingRulesTargets } from '../journal/gradebook.js';
 import { getLoad } from '../loads/service.js';
-import { assignTopicsForLoads } from '../schedules/service.js';
+
+import { redistributeTopics, TOPICS_TX_OPTIONS } from './redistribute.js';
 
 type Kind = 'LECTURE' | 'PRACTICE' | 'LAB' | 'SEMINAR' | 'CONTROL';
 
@@ -36,7 +37,8 @@ export async function getTopicPlan(ctx: AuthContext, loadId: string): Promise<To
 
 /**
  * Повна заміна тематичного плану (порядок = порядок у запиті): наявні теми оновлюються за id,
- * нові створюються, зайві м'яко видаляються. Після цього теми заново розкладаються по майбутніх заняттях.
+ * нові створюються, зайві м'яко видаляються. План спільний для всіх груп дисципліни й виду занять,
+ * тому в тій самій транзакції теми заново розкладаються по заняттях усіх таких навантажень семестру.
  */
 export async function replaceTopics(
   ctx: AuthContext,
@@ -97,23 +99,30 @@ export async function replaceTopics(
         });
       }
     }
-  });
+    await redistributeTopics(tx, ctx.organization.id, [loadId]);
+  }, TOPICS_TX_OPTIONS);
 
-  await assignTopicsForLoads(ctx, [loadId]);
   return getTopicPlan(ctx, loadId);
 }
 
-/** Правила оцінювання навантаження. Шкалу не можна змінити, коли оцінки вже виставлені. */
+/**
+ * Правила оцінювання спільні для споріднених навантажень (один журнал, ADR-024): запис іде в усі
+ * споріднені того самого викладача в одній транзакції. Шкалу не можна змінити, коли оцінки вже виставлені.
+ */
 export async function updateGradingRules(
   ctx: AuthContext,
   loadId: string,
   rules: GradingRules,
 ): Promise<LoadDto> {
   const load = await findJournalLoad(ctx, loadId);
-  await assertScaleUnlocked(ctx, load, rules.scale);
-  await ctx.db.teachingLoad.update({
-    where: { id: loadId },
-    data: { gradingRules: rules, version: { increment: 1 } },
+  const targets = await gradingRulesTargets(ctx, load, 'teacher');
+  await assertScaleUnlocked(ctx, targets, rules.scale);
+  await ctx.db.$transaction(async (tx) => {
+    for (const target of targets)
+      await tx.teachingLoad.update({
+        where: { id: target.id },
+        data: { gradingRules: rules, version: { increment: 1 } },
+      });
   });
   return getLoad(ctx, loadId);
 }

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173 --host",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "pnpm routes && tsc --noEmit && vite build",
+    "typecheck": "pnpm routes && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "tokens": "node scripts/build-tokens.mjs"
+    "tokens": "node scripts/build-tokens.mjs",
+    "routes": "node scripts/gen-routes.mjs"
   },
   "dependencies": {
     "@fontsource-variable/nunito-sans": "5.3.0",
@@ -42,6 +43,7 @@
     "zustand": "5.0.15"
   },
   "devDependencies": {
+    "@tanstack/router-generator": "1.167.40",
     "@tanstack/router-plugin": "1.168.42",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",

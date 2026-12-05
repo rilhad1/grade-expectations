@@ -86,7 +86,6 @@ export function RulesEditor({ load }: { load: LoadDto }) {
   });
   const [minGrades, setMinGrades] = useState(String(r.minGrades));
   const [maxAbsence, setMaxAbsence] = useState(String(r.maxUnexcusedAbsencePercent));
-  const [missed, setMissed] = useState<GradingRules['missedTest']>(r.missedTest);
 
   const next: GradingRules = {
     scale,
@@ -94,7 +93,8 @@ export function RulesEditor({ load }: { load: LoadDto }) {
     minGrades: Number(minGrades),
     maxUnexcusedAbsencePercent: Number(maxAbsence),
     rounding: 'HALF_UP',
-    missedTest: missed,
+    // Опцію «Рахувати як 0» прибрано (рішення 2026-12-05): зберігаємо наявне значення.
+    missedTest: r.missedTest,
   };
   const valid =
     Number.isInteger(next.minGrades) &&
@@ -165,20 +165,6 @@ export function RulesEditor({ load }: { load: LoadDto }) {
         max={100}
         step={5}
       />
-      <Field label={d.missedTest}>
-        {(c) => (
-          <Select
-            {...c}
-            value={missed}
-            onChange={(e) => {
-              setMissed(e.target.value === 'ZERO' ? 'ZERO' : 'IGNORE');
-            }}
-          >
-            <option value="IGNORE">{d.missedIgnore}</option>
-            <option value="ZERO">{d.missedZero}</option>
-          </Select>
-        )}
-      </Field>
       <p className="m-0 rounded-md bg-surface-sunken px-16 py-12 text-body-sm text-ink-muted">
         {d.rulesSummary(next.minGrades, next.maxUnexcusedAbsencePercent)}
       </p>

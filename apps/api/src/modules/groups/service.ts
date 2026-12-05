@@ -1,4 +1,4 @@
-import { parseStudentList, promoteGroupName } from '@ge/domain';
+import { LAST_COURSE, parseStudentList, promoteGroupName } from '@ge/domain';
 import {
   uuidv7,
   type CreateEnrollmentInput,
@@ -289,14 +289,14 @@ export async function promoteGroups(
       });
       if (!source) throw notFound('Групу не знайдено');
 
+      if (source.course >= LAST_COURSE) {
+        result.skipped.push({ groupId: source.id, reason: 'LAST_COURSE' });
+        continue;
+      }
       const next = promoteGroupName(source.name);
       const name = item.newName ?? next?.name;
       if (name === undefined) {
         result.skipped.push({ groupId: source.id, reason: 'NAME_NOT_PROMOTABLE' });
-        continue;
-      }
-      if (source.course >= 9) {
-        result.skipped.push({ groupId: source.id, reason: 'LAST_COURSE' });
         continue;
       }
       const existing = await tx.group.findFirst({

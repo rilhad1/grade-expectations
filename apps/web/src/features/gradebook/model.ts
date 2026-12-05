@@ -58,6 +58,16 @@ export const removeCellGrade = (
     grades: c.grades.filter((g) => g.id !== gradeId),
   }));
 
+/** Прибирає оцінку заняття за id, не знаючи студента (операція `grade.delete` його не містить). */
+export const removeLessonGrade = (
+  dto: GradebookDto,
+  lessonId: string,
+  gradeId: string,
+): GradebookDto => {
+  const owner = dto.students.find((s) => s.cells[lessonId]?.grades.some((g) => g.id === gradeId));
+  return owner ? removeCellGrade(dto, owner.enrollmentId, lessonId, gradeId) : dto;
+};
+
 /** Ставить (value) або прибирає (null) оцінку студента в колонці оцінювання. */
 export const setAssessmentCell = (
   dto: GradebookDto,

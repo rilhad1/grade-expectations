@@ -11,13 +11,17 @@ import {
 } from '../../design-system';
 import { uk } from '../../shared/i18n/uk';
 
+import { PlanTopicPicker } from './PlanTopicPicker';
+
 /** Тема й домашнє завдання заняття. Порожнє поле скидає значення. */
 export function TopicDialog({
+  loadId,
   topic,
   homework,
   onSave,
   onClose,
 }: {
+  loadId: string;
   topic: string | null;
   homework: string | null;
   onSave: (v: { topicText: string | null; homework: string | null }) => void;
@@ -46,6 +50,7 @@ export function TopicDialog({
             />
           )}
         </Field>
+        <PlanTopicPicker loadId={loadId} onPick={setT} />
         <Field label={uk.lesson.homework}>
           {(c) => (
             <Textarea

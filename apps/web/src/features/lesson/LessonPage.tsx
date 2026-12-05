@@ -374,6 +374,7 @@ export function LessonPage({ lessonId }: { lessonId: string }) {
       ) : null}
       {topicOpen ? (
         <TopicDialog
+          loadId={detail.loadId}
           topic={detail.topic}
           homework={detail.homework}
           onClose={() => {
