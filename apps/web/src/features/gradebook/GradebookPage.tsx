@@ -173,7 +173,7 @@ export function GradebookPage({
       kind: last?.kind ?? defaultGradeKind(lesson.kind),
       value,
       newId: book.newId(),
-      ...(last && { gradeId: last.id, version: last.version }),
+      ...(last && { gradeId: last.id }),
     });
   };
 

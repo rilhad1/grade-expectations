@@ -25,7 +25,16 @@ const student = (id: string, grades: GradebookDto['students'][number]['assessmen
 
 const book = (): GradebookDto =>
   ({
-    lessons: [],
+    lessons: [
+      {
+        id: 'L1',
+        date: '2026-10-12',
+        pairNumber: 1,
+        kind: 'PRACTICE',
+        status: 'HELD',
+        topic: null,
+      },
+    ],
     students: [
       student('e1', { a1: { id: 'g1', value: 10, comment: null, version: 0 } }),
       student('e2'),
@@ -97,6 +106,77 @@ describe('loadGradebook', () => {
       expect(valueOf(dto, 'e1')).toBeUndefined();
     }
     expect(await db.outbox.count()).toBe(3);
+  });
+});
+
+const cellOf = (dto: GradebookDto, enrollment: string, lesson = 'L1') =>
+  dto.students.find((s) => s.enrollmentId === enrollment)?.cells[lesson];
+
+describe('loadGradebook: відмітки й оцінки занять із черги', () => {
+  it('офлайн: відмітка, оцінка, її зміна й видалення з сітки видно до синхронізації', async () => {
+    api.fetchGradebook.mockResolvedValue(book());
+    await loadGradebook('l1', {});
+    api.fetchGradebook.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await submitOp({ type: 'attendance.set', lessonId: 'L1', enrollmentId: 'e1', status: 'LATE' });
+    await submitOp({
+      type: 'grade.set',
+      lessonId: 'L1',
+      enrollmentId: 'e1',
+      gradeId: 'g-new',
+      kind: 'PRACTICE',
+      value: 9,
+      comment: null,
+    });
+    // Швидке поле змінює ту саму оцінку (той самий gradeId), без версій
+    await submitOp({
+      type: 'grade.set',
+      lessonId: 'L1',
+      enrollmentId: 'e1',
+      gradeId: 'g-new',
+      kind: 'PRACTICE',
+      value: 11,
+      comment: null,
+    });
+    await submitOp({
+      type: 'grade.set',
+      lessonId: 'L1',
+      enrollmentId: 'e2',
+      gradeId: 'g-e2',
+      kind: 'PRACTICE',
+      value: 4,
+      comment: null,
+    });
+    await submitOp({ type: 'grade.delete', lessonId: 'L1', gradeId: 'g-e2' });
+    // Заняття іншого журналу не потрапляє в цю сітку
+    await submitOp({
+      type: 'attendance.set',
+      lessonId: 'L2',
+      enrollmentId: 'e2',
+      status: 'ABSENT',
+    });
+
+    const dto = await loadGradebook('l1', {});
+    expect(cellOf(dto, 'e1')).toMatchObject({ attendance: 'LATE', auto: false });
+    expect(cellOf(dto, 'e1')?.grades.map((g) => [g.id, g.value])).toEqual([['g-new', 11]]);
+    expect(cellOf(dto, 'e2')?.grades).toEqual([]);
+    expect(cellOf(dto, 'e2', 'L2')).toBeUndefined();
+  });
+
+  it('операція, відправлена під час запиту, не зникає з відповіді (немає «блимання»)', async () => {
+    await submitOp({
+      type: 'attendance.set',
+      lessonId: 'L1',
+      enrollmentId: 'e2',
+      status: 'ABSENT',
+    });
+    // Синхронізація забирає операцію з черги, поки сервер ще віддає старий стан
+    api.fetchGradebook.mockImplementation(async () => {
+      await db.outbox.clear();
+      return book();
+    });
+    const dto = await loadGradebook('l1', {});
+    expect(cellOf(dto, 'e2')?.attendance).toBe('ABSENT');
   });
 });
 
