@@ -5,7 +5,8 @@ import { isoOf } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
 import { assertScaleUnlocked, findJournalLoad, gradingRulesTargets } from '../journal/gradebook.js';
 import { getLoad } from '../loads/service.js';
-import { assignTopicsForLoads } from '../schedules/service.js';
+
+import { redistributeTopics, TOPICS_TX_OPTIONS } from './redistribute.js';
 
 type Kind = 'LECTURE' | 'PRACTICE' | 'LAB' | 'SEMINAR' | 'CONTROL';
 
@@ -36,7 +37,8 @@ export async function getTopicPlan(ctx: AuthContext, loadId: string): Promise<To
 
 /**
  * Повна заміна тематичного плану (порядок = порядок у запиті): наявні теми оновлюються за id,
- * нові створюються, зайві м'яко видаляються. Після цього теми заново розкладаються по майбутніх заняттях.
+ * нові створюються, зайві м'яко видаляються. План спільний для всіх груп дисципліни й виду занять,
+ * тому в тій самій транзакції теми заново розкладаються по заняттях усіх таких навантажень семестру.
  */
 export async function replaceTopics(
   ctx: AuthContext,
@@ -97,9 +99,9 @@ export async function replaceTopics(
         });
       }
     }
-  });
+    await redistributeTopics(tx, ctx.organization.id, [loadId]);
+  }, TOPICS_TX_OPTIONS);
 
-  await assignTopicsForLoads(ctx, [loadId]);
   return getTopicPlan(ctx, loadId);
 }
 
