@@ -51,6 +51,8 @@ export interface LoadInput {
   course?: number;
   /** Потік: навантаження з однаковим streamId ведуться як одна пара (викладач і аудиторія спільні). */
   streamId?: string | null;
+  /** Назва групи: лише для зрозумілих повідомлень перевірок. */
+  groupName?: string;
 }
 
 export interface ExistingLesson {

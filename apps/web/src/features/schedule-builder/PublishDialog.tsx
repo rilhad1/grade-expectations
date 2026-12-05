@@ -1,3 +1,4 @@
+import type { ConflictDto } from '@ge/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -10,6 +11,25 @@ import { uk } from '../../shared/i18n/uk';
 import { publish } from './api';
 
 const d = uk.builder.publishDialog;
+
+/** Перелік перевірок у діалозі: блокувальні конфлікти червоним, попередження жовтим. */
+function IssueList({ items, tone }: { items: readonly ConflictDto[]; tone: 'danger' | 'warning' }) {
+  if (items.length === 0) return null;
+  return (
+    <ul
+      className={cx(
+        'm-0 flex max-h-[160px] list-none flex-col gap-4 overflow-y-auto p-0 text-body-sm',
+        tone === 'danger' ? 'text-danger-fg' : 'text-warning-fg',
+      )}
+    >
+      {items.map((c, i) => (
+        <li key={i}>
+          <b>{uk.builder.conflictTypes[c.type]}:</b> {c.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Публікація: спершу попередній перегляд («розклад отримають N викладачів, буде створено M занять»). */
 export function PublishDialog({
@@ -96,6 +116,12 @@ export function PublishDialog({
                 )}
                 {blocked ? `${d.blocked} (${String(data.conflicts.length)})` : d.noConflicts}
               </li>
+              {data.warnings.length > 0 ? (
+                <li className="flex items-center gap-8 font-semibold text-warning-fg">
+                  <IconAlertTriangle size={16} aria-hidden />
+                  {`${d.warnings} (${String(data.warnings.length)})`}
+                </li>
+              ) : null}
               <li className="flex items-center gap-8 text-success-fg">
                 <IconCircleCheck size={16} aria-hidden />
                 {d.protectedLessons}
@@ -107,6 +133,8 @@ export function PublishDialog({
                 </span>
               </li>
             </ul>
+            <IssueList items={data.conflicts} tone="danger" />
+            <IssueList items={data.warnings} tone="warning" />
           </>
         ) : null}
         <DialogFooter>

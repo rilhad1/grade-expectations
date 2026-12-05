@@ -1,4 +1,11 @@
-import type { LessonDetailDto, LessonItemDto, LoadDto } from '@ge/shared';
+import type {
+  ConflictDto,
+  LessonDetailDto,
+  LessonItemDto,
+  LoadDto,
+  PublishResult,
+  ScheduleDetailDto,
+} from '@ge/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -18,7 +25,14 @@ let mod: ReturnType<typeof client>;
 let teacher: ReturnType<typeof client>;
 let teacher2: ReturnType<typeof client>;
 
-const ids = { teacher: '', semesterId: '', scheduleId: '', loads: [] as string[], other: '' };
+const ids = {
+  teacher: '',
+  semesterId: '',
+  scheduleId: '',
+  room: '',
+  loads: [] as string[],
+  other: '',
+};
 
 beforeAll(async () => {
   app = await buildTestApp();
@@ -36,6 +50,7 @@ beforeAll(async () => {
 
   await mod('PUT', '/bells', [{ pairNumber: 1, startsAt: '08:00', endsAt: '09:20' }]);
   const room = await mod<{ id: string }>('POST', '/rooms', { name: '2203' });
+  ids.room = room.body.id;
   const year = await mod<{ id: string }>('POST', '/academic-years', {
     title: '2026/2027',
     startDate: '2026-09-01',
@@ -126,6 +141,58 @@ describe('потоки лекцій', () => {
     const streamIds = new Set(merged.body.map((l) => l.streamId));
     expect(streamIds.size).toBe(1);
     expect([...streamIds][0]).not.toBeNull();
+  });
+
+  it('слоти груп потоку мають збігатися: розбіжність блокує, відсутній слот лише попереджає', async () => {
+    const slotOf = async (loadId: string) =>
+      (await mod<ScheduleDetailDto>('GET', `/schedules/${ids.scheduleId}`)).body.slots.find(
+        (s) => s.loadId === loadId,
+      );
+    const third = await slotOf(ids.loads[2] ?? '');
+    expect(third).toBeDefined();
+    // КІт-33 переїхала на вівторок, а решта потоку лишилась у понеділок
+    const moved = await mod('PATCH', `/schedule-slots/${third?.id ?? ''}`, {
+      weekday: 2,
+      version: third?.version ?? 0,
+    });
+    expect(moved.status).toBe(200);
+
+    const conflicts = await mod<ConflictDto[]>('GET', `/schedules/${ids.scheduleId}/conflicts`);
+    expect(conflicts.body.map((c) => c.type)).toEqual([
+      'STREAM_SLOT_MISMATCH',
+      'STREAM_SLOT_MISMATCH',
+    ]);
+    expect(conflicts.body[0]?.message).toContain('КІт-33');
+    const preview = await mod<PublishResult>('POST', `/schedules/${ids.scheduleId}/publish`, {
+      dryRun: true,
+    });
+    expect(preview.body.conflicts).toHaveLength(2);
+    const blocked = await mod<{ code: string }>('POST', `/schedules/${ids.scheduleId}/publish`, {});
+    expect(blocked.status).toBe(422);
+    expect(blocked.body.code).toBe('SCHEDULE_HAS_CONFLICTS');
+    expect(await prisma.lesson.count({ where: { loadId: { in: ids.loads } } })).toBe(0);
+
+    // Без слота в КІт-33: не конфлікт, а попередження в перегляді
+    await mod('DELETE', `/schedule-slots/${third?.id ?? ''}`);
+    const partial = await mod<PublishResult>('POST', `/schedules/${ids.scheduleId}/publish`, {
+      dryRun: true,
+    });
+    expect(partial.body.conflicts).toEqual([]);
+    expect(partial.body.warnings.map((w) => [w.type, w.loadIds])).toEqual([
+      ['STREAM_SLOT_MISSING', [ids.loads[2]]],
+    ]);
+
+    // Повертаємо однаковий слот: ні конфліктів, ні попереджень
+    await mod('POST', `/schedules/${ids.scheduleId}/slots`, {
+      loadId: ids.loads[2],
+      weekday: 1,
+      pairNumber: 1,
+      roomId: ids.room,
+    });
+    const ok = await mod<PublishResult>('POST', `/schedules/${ids.scheduleId}/publish`, {
+      dryRun: true,
+    });
+    expect(ok.body).toMatchObject({ conflicts: [], warnings: [] });
   });
 
   it('потік не дає конфліктів: розклад публікується, заняття створені для кожної групи', async () => {
