@@ -115,9 +115,14 @@ const PRIMARY_KIND_ORDER = ['PRACTICE', 'LAB', 'SEMINAR', 'CONTROL', 'LECTURE'] 
 
 /**
  * Споріднені навантаження зведеного журналу: той самий семестр, дисципліна, група й підгрупа,
- * усіх видів занять; викладач бачить лише власні. Перше — основне (правила оцінювання).
+ * усіх видів занять; викладач бачить лише власні (`allTeachers` знімає це обмеження для запису
+ * спільних правил). Перше — основне (правила оцінювання).
  */
-export async function siblingLoads(ctx: AuthContext, load: JournalLoad) {
+export async function siblingLoads(
+  ctx: AuthContext,
+  load: JournalLoad,
+  opts: { allTeachers?: boolean } = {},
+) {
   const rows = await ctx.db.teachingLoad.findMany({
     where: {
       semesterId: load.semesterId,
@@ -125,22 +130,54 @@ export async function siblingLoads(ctx: AuthContext, load: JournalLoad) {
       groupId: load.groupId,
       subgroupId: load.subgroupId,
       deletedAt: null,
-      ...(!isModerator(ctx) && { teacherId: ctx.user.id }),
+      ...(!opts.allTeachers && !isModerator(ctx) && { teacherId: ctx.user.id }),
     },
-    select: { id: true, kind: true, gradingRules: true },
+    select: { id: true, kind: true, gradingRules: true, teacherId: true },
   });
   const rank = (kind: (typeof PRIMARY_KIND_ORDER)[number]) => PRIMARY_KIND_ORDER.indexOf(kind);
   return rows.sort((a, b) => rank(a.kind) - rank(b.kind) || a.id.localeCompare(b.id));
 }
 
-/** Шкалу не можна змінити, коли в журналі (усіх видів занять) уже є оцінки: у заняттях або в колонках оцінювання. */
-export async function assertScaleUnlocked(
+export type RulesTarget = Awaited<ReturnType<typeof siblingLoads>>[number];
+
+/**
+ * Навантаження, у які пишуться спільні правила оцінювання (рішення власника 2026-12-05):
+ * усі споріднені. `scope: 'teacher'` (викладач, `gradingRules:write` лише на власні) лишає
+ * тільки навантаження того самого викладача: чужі споріднені не змінюються й не блокують запис.
+ * Саме навантаження завжди серед цілей.
+ */
+export async function gradingRulesTargets(
   ctx: AuthContext,
   load: JournalLoad,
+  scope: 'all' | 'teacher',
+): Promise<RulesTarget[]> {
+  const siblings = await siblingLoads(ctx, load, { allTeachers: true });
+  const targets =
+    scope === 'all' ? siblings : siblings.filter((l) => l.teacherId === load.teacherId);
+  return targets.some((l) => l.id === load.id)
+    ? targets
+    : [
+        ...targets,
+        {
+          id: load.id,
+          kind: load.kind,
+          gradingRules: load.gradingRules,
+          teacherId: load.teacherId,
+        },
+      ];
+}
+
+/**
+ * Шкалу не можна змінити, коли оцінки вже є (у заняттях або в колонках оцінювання) хоча б в одному
+ * з навантажень, чия шкала від запису зміниться. Навантаження, що вже мають цю шкалу, не блокують.
+ */
+export async function assertScaleUnlocked(
+  ctx: AuthContext,
+  targets: readonly { id: string; gradingRules: unknown }[],
   newScale: GradingRules['scale'],
 ) {
-  if (newScale === rulesOf(load).scale) return;
-  const ids = [...new Set([load.id, ...(await siblingLoads(ctx, load)).map((l) => l.id)])];
+  const ids = targets.filter((l) => rulesOf(l).scale !== newScale).map((l) => l.id);
+  if (ids.length === 0) return;
   const graded = await ctx.db.grade.count({
     where: {
       deletedAt: null,
