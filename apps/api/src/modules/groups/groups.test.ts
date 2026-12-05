@@ -472,6 +472,26 @@ describe('переведення груп на наступний курс', () 
     expect(done.body.promoted[0]?.name).toBe('Особлива-2');
   });
 
+  it('випускний 4 курс не переводиться навіть із newName', async () => {
+    const cohort4 = (
+      await mod<CohortDto>('POST', '/cohorts', { specialty: 'Випускна', entryYear: 2019 })
+    ).body;
+    const senior = (
+      await mod<GroupDto>('POST', '/groups', {
+        cohortId: cohort4.id,
+        academicYearId: year1.id,
+        name: 'ВП-41',
+        course: 4,
+      })
+    ).body;
+    const res = await mod<PromoteGroupsResult>('POST', '/groups/promote', {
+      toAcademicYearId: year2.id,
+      groups: [{ groupId: senior.id, newName: 'ВП-51' }],
+    });
+    expect(res.body.promoted).toEqual([]);
+    expect(res.body.skipped).toEqual([{ groupId: senior.id, reason: 'LAST_COURSE' }]);
+  });
+
   it('викладачу переведення заборонене, чужа група → 404', async () => {
     expect(
       (

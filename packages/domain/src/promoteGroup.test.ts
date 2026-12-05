@@ -16,7 +16,8 @@ describe('promoteGroupName', () => {
     expect(promoteGroupName('Випускники')).toBeNull();
     expect(promoteGroupName('ПДт-1')).toBeNull();
   });
-  it('останній курс → null', () => {
+  it('випускний (4) курс і вище → null', () => {
+    expect(promoteGroupName('КН41')).toBeNull();
     expect(promoteGroupName('ГР-91')).toBeNull();
   });
 });

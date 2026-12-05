@@ -217,10 +217,11 @@ const slotDefs: {
   { key: 's8', load: 'math-12-prac', weekday: 5, pair: 2, parity: 'TOP', room: 'r101' },
 ];
 
-// ── Семестр (TODO: дати канікул і атестацій — заглушки, уточнити в закладі) ─────────
+// ── Семестр 2026/27: реальні межі 1.09–23.12 і сесія 14–23.12 для 2–4 курсів (OQ-18);
+// дати канікул, рубіжної й ДКР невідомі — заглушки (TODO) ─────────
 const semesterInput: SemesterInput = {
   startDate: '2026-09-01',
-  endDate: '2026-12-28',
+  endDate: '2026-12-23',
   firstWeekParity: 'TOP',
   parityAfterBreak: 'CONTINUE',
   periods: [
@@ -228,7 +229,9 @@ const semesterInput: SemesterInput = {
     { kind: 'HOLIDAY', startDate: '2026-10-26', endDate: '2026-11-01' }, // TODO: осінні канікули (заглушка)
     { kind: 'INTERIM_ATTESTATION', startDate: '2026-10-08', endDate: '2026-10-13' }, // TODO: заглушка
     { kind: 'DIRECTOR_TEST', startDate: '2026-11-23', endDate: '2026-11-27' }, // TODO: заглушка
-    { kind: 'EXAM_SESSION', startDate: '2026-12-21', endDate: '2026-12-28' }, // TODO: заглушка
+    { kind: 'EXAM_SESSION', startDate: '2026-12-14', endDate: '2026-12-23', course: 2 },
+    { kind: 'EXAM_SESSION', startDate: '2026-12-14', endDate: '2026-12-23', course: 3 },
+    { kind: 'EXAM_SESSION', startDate: '2026-12-14', endDate: '2026-12-23', course: 4 },
   ],
 };
 
@@ -336,14 +339,15 @@ async function main(): Promise<void> {
       kind: p.kind,
       startDate: d(p.startDate),
       endDate: d(p.endDate),
+      course: p.course ?? null,
     })),
     ...insert,
   });
   const attestations = [
     { kind: 'INTERIM', from: '2026-10-08', to: '2026-10-13' },
     { kind: 'DIRECTOR_TEST', from: '2026-11-23', to: '2026-11-27' },
-    { kind: 'AVERAGE', from: '2026-09-01', to: '2026-12-20' },
-    { kind: 'EXAM', from: '2026-12-21', to: '2026-12-28' },
+    { kind: 'AVERAGE', from: '2026-09-01', to: '2026-12-13' },
+    { kind: 'EXAM', from: '2026-12-14', to: '2026-12-23' },
   ] as const;
   await prisma.attestation.createMany({
     data: attestations.map((a) => ({

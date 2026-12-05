@@ -13,7 +13,6 @@ import {
   IconHome,
   IconLayoutDashboard,
   IconNotebook,
-  IconShieldCheck,
   IconArrowsExchange,
   IconUser,
   IconUsers,
@@ -34,8 +33,7 @@ export interface NavItem {
     | '/admin/groups'
     | '/admin/loads'
     | '/admin/requests'
-    | '/admin/directory'
-    | '/admin/moderation';
+    | '/admin/directory';
   label: string;
   icon: ComponentType<IconProps>;
   /** Розділ навігації: загальний чи «Деканат». */
@@ -72,7 +70,6 @@ const dean: NavItem[] = [
     section: 'dean',
     badge: 'requests',
   },
-  { to: '/admin/moderation', label: uk.nav.moderation, icon: IconShieldCheck, section: 'dean' },
 ];
 
 /** Навігація залежить від активної ролі (перемикач у меню користувача). */

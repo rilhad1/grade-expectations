@@ -39,7 +39,6 @@ export const uk = {
     loads: 'Навантаження',
     requests: 'Запити',
     directory: 'Довідники',
-    moderation: 'Модерування',
     menu: 'Меню',
     more: 'Ще',
     dean: 'Деканат',
@@ -60,11 +59,6 @@ export const uk = {
   semesterWord: 'семестр',
   semesterStatus: { DRAFT: 'Чернетка', ACTIVE: 'Активний', CLOSED: 'Закритий' },
   weekday: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
-  moderation: {
-    title: 'Модерування',
-    empty: 'Розділ у розробці',
-    hint: 'Додаткові можливості модератора з’являться тут.',
-  },
   common: {
     loading: 'Завантаження…',
     loadError: 'Не вдалося завантажити дані',
@@ -666,9 +660,6 @@ export const uk = {
     weights: 'Ваги типів оцінок',
     minGrades: 'Мінімум оцінок для пропозиції',
     maxAbsence: 'Поріг неповажних пропусків, %',
-    missedTest: 'Пропущена контрольна',
-    missedIgnore: 'Не враховувати',
-    missedZero: 'Рахувати як 0',
     saveRules: 'Зберегти правила',
     rulesSaved: 'Правила збережено',
     rulesSummary: (min: number, pct: number) =>

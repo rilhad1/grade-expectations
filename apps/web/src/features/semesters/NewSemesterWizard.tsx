@@ -1,4 +1,4 @@
-import { promoteGroupName } from '@ge/domain';
+import { LAST_COURSE, promoteGroupName } from '@ge/domain';
 import type {
   AcademicYearDto,
   CloneSemesterResult,
@@ -63,9 +63,9 @@ function GroupsStep({
   const groups = useQuery({ ...q.groups(sourceYearId), enabled: sourceYearId !== '' });
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const items: GroupDto[] = groups.data ?? [];
-  // За замовчуванням вибрано всі групи, у назві яких можна підняти курс (випускні не вибираються)
-  const chosen =
-    selected ?? new Set(items.filter((g) => promoteGroupName(g.name) !== null).map((g) => g.id));
+  // За замовчуванням вибрано всі групи, у назві яких можна підняти курс; випускний (4) курс не переводиться
+  const nextName = (g: GroupDto) => (g.course >= LAST_COURSE ? null : promoteGroupName(g.name));
+  const chosen = selected ?? new Set(items.filter((g) => nextName(g) !== null).map((g) => g.id));
 
   const promote = useMutation({
     mutationFn: () => promoteGroups(semester.academicYearId, [...chosen]),
@@ -101,7 +101,7 @@ function GroupsStep({
       {items.length === 0 && !groups.isPending ? <Note tone="info">{w.noGroups}</Note> : null}
       <div className="flex flex-col gap-4">
         {items.map((g) => {
-          const next = promoteGroupName(g.name);
+          const next = nextName(g);
           return (
             <Checkbox
               key={g.id}

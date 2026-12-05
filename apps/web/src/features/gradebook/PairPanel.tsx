@@ -43,10 +43,11 @@ function PanelBody({
     lesson.saveInfo.mutate({ version: detail.version, ...patch }, { onSuccess: onChanged });
   };
 
+  // «Усі присутні» ставить «Б» лише невідміченим і авто-«н»; ручні «н»/«нп»/«з» не чіпає (рішення 2026-12-05)
+  const toMarkPresent = detail.roster.filter((r) => !r.marked || r.auto);
   const markAllPresent = async () => {
-    for (const r of detail.roster) {
-      if (r.attendance !== 'PRESENT' || !r.marked)
-        await lesson.attendance.mutateAsync({ enrollmentId: r.enrollmentId, status: 'PRESENT' });
+    for (const r of toMarkPresent) {
+      await lesson.attendance.mutateAsync({ enrollmentId: r.enrollmentId, status: 'PRESENT' });
     }
     onChanged();
   };
@@ -136,7 +137,7 @@ function PanelBody({
           <Button
             size="dense"
             icon={IconChecks}
-            disabled={readOnly || unmarked + absent === 0}
+            disabled={readOnly || toMarkPresent.length === 0}
             onClick={() => void markAllPresent()}
           >
             Усі присутні
