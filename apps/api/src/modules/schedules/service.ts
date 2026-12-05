@@ -1,5 +1,4 @@
 import {
-  assignTopics,
   detectScheduleConflicts,
   diffDays,
   generateLessons,
@@ -25,6 +24,7 @@ import type { Prisma } from '@prisma/client';
 import { conflict, notFound, unprocessable } from '../../errors.js';
 import { dateOf, definedOnly, isoOf, isoOrNull, newId } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
+import { redistributeTopics, TOPICS_TX_OPTIONS } from '../programs/redistribute.js';
 import { findSemester, semesterScope } from '../semesters/repo.js';
 
 const scheduleScope = (organizationId: string) =>
@@ -566,54 +566,11 @@ export async function publishSchedule(
       });
     }
     await tx.lesson.createMany({ data: rows.filter((r) => !revive.has(keyOf(r))) });
-  });
-
-  await assignTopicsForLoads(ctx, [...new Set(plan.create.map((l) => l.loadId))]);
+    await redistributeTopics(tx, ctx.organization.id, [
+      ...new Set(plan.create.map((l) => l.loadId)),
+    ]);
+  }, TOPICS_TX_OPTIONS);
   return result;
-}
-
-/** Теми з тематичного плану розкладаються по заняттях навантаження по черзі (лише ті, що не правилися вручну). */
-export async function assignTopicsForLoads(ctx: AuthContext, loadIds: string[]): Promise<void> {
-  for (const loadId of loadIds) {
-    const load = await ctx.db.teachingLoad.findFirst({ where: { id: loadId } });
-    if (!load) continue;
-    const program = await ctx.db.disciplineProgram.findFirst({
-      where: { disciplineId: load.disciplineId, deletedAt: null },
-      orderBy: { edition: 'desc' },
-      include: {
-        topics: { where: { deletedAt: null, kind: load.kind }, orderBy: { order: 'asc' } },
-      },
-    });
-    if (!program || program.topics.length === 0) continue;
-
-    const lessons = await ctx.db.lesson.findMany({
-      where: { loadId, deletedAt: null, status: { notIn: ['CANCELLED', 'MOVED'] } },
-      orderBy: [{ date: 'asc' }, { pairNumber: 'asc' }],
-    });
-    const assigned = new Map(
-      assignTopics(
-        lessons.map((l) => ({ id: l.id, hours: l.hours })),
-        program.topics.map((t) => ({ id: t.id, hours: t.hours })),
-      ).map((a) => [a.lessonId, a.topicId]),
-    );
-    for (const lesson of lessons) {
-      const topicId = assigned.get(lesson.id) ?? null;
-      // Заплановані заняття переприсвоюються; проведені без теми лише доповнюються (історію не перезаписуємо)
-      const assignable =
-        lesson.status === 'PLANNED' || (lesson.status === 'HELD' && lesson.topicId === null);
-      if (
-        assignable &&
-        !lesson.manuallyEdited &&
-        lesson.topicText === null &&
-        lesson.topicId !== topicId
-      ) {
-        await ctx.db.lesson.update({
-          where: { id: lesson.id },
-          data: { topicId, version: { increment: 1 } },
-        });
-      }
-    }
-  }
 }
 
 // ── Заняття (календар) ───────────────────────────────
