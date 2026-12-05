@@ -133,6 +133,16 @@ export async function siblingLoads(ctx: AuthContext, load: JournalLoad) {
   return rows.sort((a, b) => rank(a.kind) - rank(b.kind) || a.id.localeCompare(b.id));
 }
 
+/**
+ * Обсяг зведеного журналу: id усіх споріднених навантажень і правила основного (ADR-024).
+ * Спільний для журналу й відомості атестації, щоб підсумки в них не розходились.
+ */
+export async function journalScope(ctx: AuthContext, load: JournalLoad) {
+  const siblings = await siblingLoads(ctx, load);
+  const loadIds = [...new Set([load.id, ...siblings.map((l) => l.id)])];
+  return { rules: rulesOf(siblings[0] ?? load), loadIds };
+}
+
 /** Шкалу не можна змінити, коли в журналі (усіх видів занять) уже є оцінки: у заняттях або в колонках оцінювання. */
 export async function assertScaleUnlocked(
   ctx: AuthContext,
@@ -224,15 +234,9 @@ export async function getGradebook(
 ): Promise<GradebookDto> {
   const load = await findJournalLoad(ctx, loadId);
   // Один журнал на дисципліну й групу: усі види занять разом, правила — основного навантаження
-  const siblings = await siblingLoads(ctx, load);
-  const rules = rulesOf(siblings[0] ?? load);
+  const { rules, loadIds } = await journalScope(ctx, load);
   const { lessons, enrollments, attendance, grades, assessments, assessmentGrades } =
-    await loadGradebookData(
-      ctx,
-      load,
-      range,
-      siblings.map((l) => l.id),
-    );
+    await loadGradebookData(ctx, load, range, loadIds);
   const dateOfLesson = new Map(lessons.map((l) => [l.id, isoOf(l.date)]));
   const assessmentById = new Map(assessments.map((a) => [a.id, a]));
   const semester = { from: isoOf(load.semester.startDate), to: isoOf(load.semester.endDate) };

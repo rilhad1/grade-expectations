@@ -23,9 +23,9 @@ import { dateOf, isoOf } from '../../lib/db.js';
 import type { AuthContext } from '../../plugins/session.js';
 import {
   findJournalLoad,
+  journalScope,
   loadGradebookData,
   periodsFor,
-  rulesOf,
   type JournalLoad,
 } from '../journal/gradebook.js';
 import { getLoad } from '../loads/service.js';
@@ -148,13 +148,14 @@ export async function getSheet(
 ): Promise<AttestationSheetDto> {
   const load = await findJournalLoad(ctx, loadId);
   const attestation = await requireModule(ctx, load, kind);
-  const rules = rulesOf(load);
+  // Пропозиція з усіх споріднених навантажень за правилами основного, як у журналі (ADR-024)
+  const { rules, loadIds } = await journalScope(ctx, load);
   // Модуль охоплює все від початку семестру до кінця його періоду (OQ-23)
   const semesterFrom = isoOf(load.semester.startDate);
   const range = { from: semesterFrom, to: isoOf(attestation.dateTo) };
 
   const { lessons, enrollments, attendance, grades, assessments, assessmentGrades } =
-    await loadGradebookData(ctx, load, range);
+    await loadGradebookData(ctx, load, range, loadIds);
   const dateOfLesson = new Map(lessons.map((l) => [l.id, isoOf(l.date)]));
   const dateOfAssessment = new Map(assessments.map((a) => [a.id, a.date]));
   const results = await ctx.db.attestationResult.findMany({
@@ -243,9 +244,8 @@ export async function saveResults(
   if (load.semester.status === 'CLOSED')
     throw conflict('SEMESTER_CLOSED', 'Закритий семестр доступний лише для читання');
   const attestation = await requireModule(ctx, load, kind);
-  const scale = rulesOf(load).scale;
-
   const sheet = await getSheet(ctx, loadId, kind);
+  const scale = sheet.load.scale;
   const roster = new Map(sheet.students.map((s) => [s.enrollmentId, s]));
 
   // Спершу перевіряємо все, щоб не зберегти пакет частково
