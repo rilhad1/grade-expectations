@@ -1,5 +1,6 @@
 import {
   assignTopics,
+  checkStreamSlots,
   detectScheduleConflicts,
   diffDays,
   generateLessons,
@@ -337,7 +338,7 @@ async function semesterContext(ctx: AuthContext, semesterId: string) {
   if (!semester) throw notFound('Семестр не знайдено');
   const loads = await ctx.db.teachingLoad.findMany({
     where: { semesterId, deletedAt: null },
-    include: { group: { select: { course: true } } },
+    include: { group: { select: { course: true, name: true } } },
   });
   const input: SemesterInput = {
     startDate: isoOf(semester.startDate),
@@ -361,6 +362,7 @@ async function semesterContext(ctx: AuthContext, semesterId: string) {
     controlForm: l.controlForm,
     streamId: l.streamId,
     course: l.group.course,
+    groupName: l.group.name,
   }));
   return { semester, input, loads: loadInputs };
 }
@@ -405,17 +407,24 @@ function conflictsOf(
   loads: readonly LoadInput[],
   semester: SemesterInput,
   revision: number,
-): ConflictDto[] {
-  return [
-    ...detectScheduleConflicts(slots.map(slotInput), loads),
-    ...hoursConflicts(slots, loads, semester, revision),
-  ];
+): { conflicts: ConflictDto[]; warnings: ConflictDto[] } {
+  const inputs = slots.map(slotInput);
+  // Потоки перевіряються цілими (групування за streamId), а не попарно по слотах
+  const streams = checkStreamSlots(inputs, loads);
+  return {
+    conflicts: [
+      ...detectScheduleConflicts(inputs, loads),
+      ...streams.conflicts,
+      ...hoursConflicts(slots, loads, semester, revision),
+    ],
+    warnings: streams.warnings,
+  };
 }
 
 export async function getConflicts(ctx: AuthContext, scheduleId: string): Promise<ConflictDto[]> {
   const schedule = await getSchedule(ctx, scheduleId);
   const { input, loads } = await semesterContext(ctx, schedule.semesterId);
-  return conflictsOf(schedule.slots, loads, input, schedule.revision);
+  return conflictsOf(schedule.slots, loads, input, schedule.revision).conflicts;
 }
 
 // ── Публікація ───────────────────────────────────────
@@ -452,7 +461,7 @@ export async function publishSchedule(
   const detail = await getSchedule(ctx, scheduleId);
   const { input, loads } = await semesterContext(ctx, draft.semesterId);
 
-  const conflicts = conflictsOf(detail.slots, loads, input, draft.revision);
+  const { conflicts, warnings } = conflictsOf(detail.slots, loads, input, draft.revision);
 
   const lessonRows = await ctx.db.lesson.findMany({
     where: { load: { semesterId: draft.semesterId }, deletedAt: null },
@@ -495,6 +504,7 @@ export async function publishSchedule(
     keep: plan.keep.length,
     teachers: teachers.size,
     conflicts,
+    warnings,
   };
   if (dryRun) return result;
 

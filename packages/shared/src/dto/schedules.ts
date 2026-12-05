@@ -64,7 +64,14 @@ export const createSlotSchema = slotFields.extend({
 export const updateSlotSchema = slotFields.partial().extend(versionSchema.shape);
 
 export const conflictDtoSchema = z.object({
-  type: z.enum(['TEACHER_BUSY', 'ROOM_BUSY', 'GROUP_BUSY', 'HOURS_EXCEEDED']),
+  type: z.enum([
+    'TEACHER_BUSY',
+    'ROOM_BUSY',
+    'GROUP_BUSY',
+    'HOURS_EXCEEDED',
+    'STREAM_SLOT_MISMATCH',
+    'STREAM_SLOT_MISSING',
+  ]),
   slotIds: z.array(uuidSchema),
   loadIds: z.array(uuidSchema),
   message: z.string(),
@@ -81,6 +88,8 @@ export const publishResultSchema = z.object({
   /** Скільком викладачам з'являться пари. */
   teachers: z.number().int(),
   conflicts: z.array(conflictDtoSchema),
+  /** Попередження, що не блокують публікацію (група потоку ще без слотів). */
+  warnings: z.array(conflictDtoSchema).default([]),
 });
 export type PublishResult = z.infer<typeof publishResultSchema>;
 

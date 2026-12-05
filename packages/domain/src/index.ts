@@ -14,6 +14,7 @@ export * from './promoteGroup.js';
 export * from './requiredModules.js';
 export * from './risk.js';
 export * from './scheduleConflicts.js';
+export * from './streamSlots.js';
 export * from './studentList.js';
 export * from './teachingDays.js';
 export * from './types.js';
