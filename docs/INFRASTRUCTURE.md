@@ -71,7 +71,7 @@ set -a; source .env.neon; set +a
 pnpm db:deploy
 ```
 
-**Перезавантажити демо-дані.** **Не для проду з реальними даними:** seed створює демо-організацію з демо-користувачами поруч із реальною «ФКЕПІТ». **[питання]** прибрати цю операцію з довідника зовсім чи лишити з цим застереженням. Seed ідемпотентний; на віддаленій базі його (і `import-real --wipe`) захищено від випадкового запуску, потрібна `ALLOW_REMOTE_DB=1`: `ALLOW_REMOTE_DB=1 pnpm exec tsx --env-file=.env.neon prisma/seed.ts` (перед цим `pnpm db:generate && pnpm --filter @ge/shared --filter @ge/domain build`).
+**Перезавантажити демо-дані.** **Не для проду з реальними даними:** seed створює демо-організацію з демо-користувачами поруч із реальною «ФКЕПІТ». Демо-організацію на Neon лишаємо **[підтверджено 2026-12-05]**. Seed ідемпотентний; на віддаленій базі його (і `import-real --wipe`) захищено від випадкового запуску, потрібна `ALLOW_REMOTE_DB=1`: `ALLOW_REMOTE_DB=1 pnpm exec tsx --env-file=.env.neon prisma/seed.ts` (перед цим `pnpm db:generate && pnpm --filter @ge/shared --filter @ge/domain build`).
 
 **Резервна копія** (лише читання; `pg_dump` v16 несумісний із Neon на Postgres 18):
 
