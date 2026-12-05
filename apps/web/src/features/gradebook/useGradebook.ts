@@ -1,19 +1,10 @@
-import type { AttendanceStatus, GradebookDto } from '@ge/shared';
+import type { AttendanceStatus, GradebookDto, GradeKind } from '@ge/shared';
 import { uuidv7 } from '@ge/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
 
-import {
-  patchAssessment,
-  patchGrade,
-  postAssessment,
-  postGrade,
-  putAttendance,
-  removeAssessment,
-  removeGrade,
-} from '../../api/teaching';
+import { patchAssessment, postAssessment, removeAssessment } from '../../api/teaching';
 import { loadGradebook } from '../../offline/gradebookSource';
-import { submitOp } from '../../offline/outbox';
+import { submitOp, type NewOp } from '../../offline/outbox';
 
 import { removeCellGrade, setAssessmentCell, setCellAttendance, setCellGrade } from './model';
 
@@ -32,10 +23,6 @@ export function useGradebook(loadId: string, range: Range) {
     // Під час зміни фільтра періоду таблиця й перелік періодів не зникають
     placeholderData: keepPreviousData,
   });
-
-  // Останні відомі версії оцінок із відповідей сервера: оптимістична копія версію не збільшує,
-  // тож швидка друга правка тієї ж клітинки інакше йшла б із застарілою версією (409)
-  const gradeVersions = useRef(new Map<string, number>());
 
   const options = <V>(optimistic: (dto: GradebookDto, vars: V) => GradebookDto) => ({
     mutationKey: ['gradebook', loadId],
@@ -57,48 +44,58 @@ export function useGradebook(loadId: string, range: Range) {
     },
   });
 
+  // Відмітки й оцінки занять, як і на екрані «Пара», ідуть операціями через чергу синхронізації
+  // (outbox): працюють без мережі, на сервері діє «останній запис перемагає» по клітинці за
+  // `editedAt`, тож версій (і VERSION_CONFLICT при швидких правках) тут немає.
   type Cell = { lessonId: string; enrollmentId: string };
+
+  /** Операція заняття: панель пари показує те саме заняття, тож її копія теж оновлюється. */
+  const submitLessonOp = async (op: NewOp) => {
+    const saved = await submitOp(op);
+    if ('lessonId' in op) void queryClient.invalidateQueries({ queryKey: ['lesson', op.lessonId] });
+    return saved;
+  };
 
   const attendance = useMutation({
     ...options<Cell & { status: AttendanceStatus }>((d, v) =>
       setCellAttendance(d, v.enrollmentId, v.lessonId, v.status),
     ),
     mutationFn: (v) =>
-      putAttendance(v.lessonId, [{ enrollmentId: v.enrollmentId, status: v.status }]),
+      submitLessonOp({
+        type: 'attendance.set',
+        lessonId: v.lessonId,
+        enrollmentId: v.enrollmentId,
+        status: v.status,
+      }),
   });
 
-  /** Створює оцінку або (якщо передано gradeId) змінює наявну. */
+  /** Створює оцінку (id із `newId`) або, якщо передано gradeId, змінює наявну. */
   const upsertGrade = useMutation({
-    ...options<
-      Cell & { gradeId?: string; version?: number; kind: string; value: number; newId: string }
-    >((d, v) =>
+    ...options<Cell & { gradeId?: string; kind: GradeKind; value: number; newId: string }>((d, v) =>
       setCellGrade(d, v.enrollmentId, v.lessonId, {
         id: v.gradeId ?? v.newId,
-        kind: v.kind as never,
+        kind: v.kind,
         value: v.value,
       }),
     ),
-    mutationFn: async (v) => {
-      if (!v.gradeId)
-        return postGrade(v.lessonId, {
-          id: v.newId,
-          enrollmentId: v.enrollmentId,
-          kind: v.kind,
-          value: v.value,
-        });
-      const version = Math.max(v.version ?? 0, gradeVersions.current.get(v.gradeId) ?? 0);
-      const detail = await patchGrade(v.gradeId, version, { kind: v.kind, value: v.value });
-      const saved = detail.roster.flatMap((r) => r.grades).find((g) => g.id === v.gradeId);
-      if (saved) gradeVersions.current.set(v.gradeId, saved.version);
-      return detail;
-    },
+    mutationFn: (v) =>
+      submitLessonOp({
+        type: 'grade.set',
+        lessonId: v.lessonId,
+        enrollmentId: v.enrollmentId,
+        gradeId: v.gradeId ?? v.newId,
+        kind: v.kind,
+        value: v.value,
+        comment: null,
+      }),
   });
 
   const clearGrade = useMutation({
     ...options<Cell & { gradeId: string }>((d, v) =>
       removeCellGrade(d, v.enrollmentId, v.lessonId, v.gradeId),
     ),
-    mutationFn: (v) => removeGrade(v.gradeId),
+    mutationFn: (v) =>
+      submitLessonOp({ type: 'grade.delete', lessonId: v.lessonId, gradeId: v.gradeId }),
   });
 
   type AssessmentCell = { assessmentId: string; enrollmentId: string };

@@ -11,7 +11,7 @@ import {
 } from '@ge/shared';
 import { z } from 'zod';
 
-import { del, get, http, patch, post, put } from './http';
+import { del, get, patch, post, put } from './http';
 
 export const fetchToday = () => get('/today', todayDtoSchema);
 export const fetchLesson = (id: string): Promise<LessonDetailDto> =>
@@ -19,24 +19,8 @@ export const fetchLesson = (id: string): Promise<LessonDetailDto> =>
 export const fetchLessons = (from: string, to: string) =>
   get(`/lessons?from=${from}&to=${to}`, z.array(lessonItemDtoSchema));
 
-export const putAttendance = (
-  lessonId: string,
-  marks: { enrollmentId: string; status: string }[],
-) => put(`/lessons/${lessonId}/attendance`, { marks }, lessonDetailDtoSchema);
-
-export const postGrade = (
-  lessonId: string,
-  body: { id: string; enrollmentId: string; kind: string; value: number; comment?: string | null },
-) => post(`/lessons/${lessonId}/grades`, body, lessonDetailDtoSchema);
-
-export const patchGrade = (
-  id: string,
-  version: number,
-  body: { kind?: string; value?: number; comment?: string | null },
-) => patch(`/grades/${id}`, { ...body, version }, lessonDetailDtoSchema);
-
-export const removeGrade = (id: string): Promise<LessonDetailDto> =>
-  http('DELETE', `/grades/${id}`, { schema: lessonDetailDtoSchema });
+// Відмітки й оцінки занять пишуться лише операціями через outbox і `POST /sync/push`
+// (екран «Пара» й сітка журналу, ADR-019/020); REST-маршрути на сервері лишаються для інших клієнтів.
 
 export const finishLesson = (id: string) =>
   post(`/lessons/${id}/finish`, {}, lessonDetailDtoSchema);
