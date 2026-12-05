@@ -417,6 +417,8 @@ export const uk = {
     noTopic: 'Тема не вказана',
     editTopic: 'Змінити тему',
     topicLabel: 'Тема заняття',
+    topicFromPlan: 'З тематичного плану',
+    topicFromPlanPick: 'Обрати тему…',
     homework: 'Домашнє завдання',
     present: 'Присутні',
     of: 'з',

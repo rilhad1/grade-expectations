@@ -18,6 +18,7 @@ import {
   IconCircleCheck,
   IconX,
 } from '../../design-system/icons';
+import { PlanTopicPicker } from '../lesson/PlanTopicPicker';
 import { useLesson } from '../lesson/useLesson';
 
 import { KIND_LABEL, shortDate } from './view';
@@ -103,6 +104,14 @@ function PanelBody({
             />
           )}
         </Field>
+        <PlanTopicPicker
+          loadId={detail.loadId}
+          disabled={readOnly}
+          onPick={(title) => {
+            setTopic(title);
+            if (title !== (detail.topic ?? '')) save({ topicText: title });
+          }}
+        />
         <Badge
           tone={topic.trim() === '' ? 'warning' : 'success'}
           icon={topic.trim() === '' ? IconAlertTriangle : IconCircleCheck}
