@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { proposalText } from '@ge/domain';
 import {
   type AttestationSheetDto,
   type DocumentDto,
@@ -694,6 +695,29 @@ describe('зведений журнал: усі види занять дисци
     expect(lessonIds(byLecture.body)).not.toContain(alien.id);
     // Правила оцінювання — основного навантаження (практична, залік)
     expect(byLecture.body.load.gradingRules.scale).toBe(byPractice.body.load.gradingRules.scale);
+  });
+
+  it('пропозиція модуля рахується з усіх видів занять і збігається з журналом', async () => {
+    const a = ids.enrollments[0] ?? '';
+    // Практична (основне навантаження) без власних оцінок студента: лише лекційні (10, 11, 12, 5)
+    const practice = await sheet('AVERAGE', ids.creditLoad);
+    const row = practice.students.find((s) => s.enrollmentId === a);
+    expect(row?.gradesCount).toBe(4);
+    expect(row?.proposal).toMatchObject({ text: '10', isNa: false });
+    const interim = await sheet('INTERIM', ids.creditLoad);
+    expect(interim.students.find((s) => s.enrollmentId === a)?.proposal.text).toBe('11');
+
+    // Відомість лекції й практичної та журнал дають однакову пропозицію для кожного студента
+    const lecture = await sheet('AVERAGE', ids.examLoad);
+    const book = await teacher<GradebookDto>('GET', `/loads/${ids.creditLoad}/gradebook`);
+    for (const student of book.body.students) {
+      const fromBook = proposalText(practice.load.scale, student.summary.proposal);
+      const bySheet = (s: AttestationSheetDto) =>
+        s.students.find((x) => x.enrollmentId === student.enrollmentId);
+      expect(bySheet(practice)?.proposal.text).toBe(fromBook);
+      expect(bySheet(lecture)?.proposal.text).toBe(fromBook);
+      expect(bySheet(practice)?.average).toBe(student.summary.average);
+    }
   });
 });
 
